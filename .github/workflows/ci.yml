@@ -104,8 +104,11 @@ jobs:
         env:
           LANG: en_US.UTF-8
         run: |
+          # The host runner can own the mounted workspace. Checkout's Git config is temporary.
+          git -C "$GITHUB_WORKSPACE" -c safe.directory="$GITHUB_WORKSPACE" rev-parse --verify HEAD
           nvim --version
           emacs -Q --batch --eval "(progn (require 'org) (message \"Emacs %s / Org %s\" emacs-version (org-version)))"
           typst --version
           make ci JOBS=4
-          git diff --exit-code
+      - name: Check for unexpected changes to tracked files
+        run: git -C "$GITHUB_WORKSPACE" -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code HEAD --
