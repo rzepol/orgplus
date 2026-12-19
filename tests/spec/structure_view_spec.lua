@@ -148,6 +148,14 @@ describe('structure: :VISIBILITY:', function()
     close()
   end)
 
+  it('applies visibility on first open even when the outline takes multiple parser time slices', function()
+    local body = string.rep('  An ordinary paragraph.\n', 10000)
+    open('#+STARTUP: showall\n* Parent\n  :PROPERTIES:\n  :VISIBILITY: folded\n  :END:\n** Child\n' .. body .. '* Last\n')
+    H.eq(2, vim.fn.foldclosed(6))
+    H.eq(-1, vim.fn.foldclosed(vim.fn.line('$')))
+    close()
+  end)
+
   it('an entry inside a closed parent keeps its setting for when the parent opens', function()
     open(with('all', 3)) -- One A, inside One which stays closed
     H.eq({ 1, 12, 16 }, visible())

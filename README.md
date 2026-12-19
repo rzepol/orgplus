@@ -8,6 +8,14 @@ You can start with an empty directory or use files you already edit in
 Emacs. orgplus also supports time zones, clocking, tables, source blocks,
 document export and optional Google Calendar sync.
 
+**Project origins.** orgplus is an independent fork of
+[nvim-orgmode](https://github.com/nvim-orgmode/orgmode). Thank you to
+Kristijan Husak and the nvim-orgmode contributors for the editor, agenda
+and capture system that orgplus builds on.
+
+**AI disclosure.** We used AI extensively to develop orgplus, including
+writing code, tests and documentation for this fork.
+
 **Preview status.** See the [changelog](CHANGELOG.md) for compatibility
 limits. Try a copy of your files before switching an existing workflow.
 
@@ -45,9 +53,8 @@ edits the originals.**
 
 ## Install
 
-orgplus is a fork of [nvim-orgmode](https://github.com/nvim-orgmode/orgmode).
-It includes its own `orgmode` modules and parser queries. Disable any
-separate nvim-orgmode installation and restart Neovim when switching.
+orgplus includes its own `orgmode` modules and parser queries. Disable
+any separate nvim-orgmode installation and restart Neovim when switching.
 
 For a checkout or unpacked release, point `init.lua` at the directory
 containing `lua/` and call setup once.

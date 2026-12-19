@@ -15,6 +15,9 @@ config:setup_foldlevel()
 
 vim.bo.modeline = false
 vim.opt_local.fillchars:append('fold: ')
+-- The first fold expression can otherwise see an unfinished async parse
+-- and cache zero levels. Startup visibility needs the folds immediately.
+vim.treesitter.get_parser(bufnr):parse()
 vim.opt_local.foldmethod = 'expr'
 vim.opt_local.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 if config.ui.folds.colored then
