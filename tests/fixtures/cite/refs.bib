@@ -1,0 +1,42 @@
+@book{knuth84,
+  author    = {Donald E. Knuth},
+  title     = {The {\TeX}book},
+  publisher = {Addison-Wesley},
+  year      = 1984
+}
+@article{doe2020,
+  author  = "Jane Doe and John Smith",
+  title   = "On Things",
+  journal = {Journal of Stuff},
+  volume  = {12},
+  pages   = {1--10},
+  year    = {2020},
+}
+@inproceedings{lee19,
+  author = {Lee, Ann and Park, Bo and Kim, Chul},
+  title = {Many Authors},
+  booktitle = {Proc. of Conf},
+  year = {2019}
+}
+@misc{anon,
+  title = {No Author Here},
+  year = {2001}
+}
+
+@string{aw = "Addison-Wesley"}
+@comment{ this is ignored @book{fake, title = {No}} }
+
+@book{knuth86,
+  author    = {Donald E. Knuth},
+  title     = "Computers \& Typesetting",
+  publisher = aw # " Inc.",
+  year      = 1984
+}
+@techreport{editors,
+  editor = {Smith, Ann and
+            Jones, Bob},
+  title  = {A   Report
+            Over Lines},
+  institution = {The Institute},
+  date   = {1999-03-01}
+}

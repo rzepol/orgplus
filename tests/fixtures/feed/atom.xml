@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example atom</title>
+  <id>urn:example:feed</id>
+  <updated>2031-05-06T10:00:00Z</updated>
+  <entry>
+    <title>Atom one</title>
+    <link rel="alternate" href="https://example.org/atom/1"/>
+    <id>urn:example:1</id>
+    <updated>2031-05-06T10:00:00Z</updated>
+    <summary>Summary of one.</summary>
+  </entry>
+  <entry>
+    <title type="html">Atom &quot;two&quot;</title>
+    <link href="https://example.org/atom/2"/>
+    <id>urn:example:2</id>
+    <published>2031-05-07T23:30:00-05:00</published>
+    <content type="html">&lt;p&gt;Content of two.&lt;/p&gt;</content>
+  </entry>
+</feed>

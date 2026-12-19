@@ -1,0 +1,10 @@
+/deps/
+/.xdg-test/
+/.xdg-trial/
+/trial/org/
+/tests/.deps/
+/.org-ts-lock.json
+/nvim.log
+/dist/
+orgplus-gcal.json
+gcal-token.json

@@ -1,0 +1,56 @@
+#+CAPTION: Numbers
+#+NAME: t1
+| Name | N |
+|------+---|
+| a    | 1 |
+|------+---|
+| b    | 2 |
+
+| plain | x |
+
+|-------+---|
+| ruled | y |
+|-------+---|
+
+#+ATTR_LATEX: :booktabs nil
+| off | y |
+
+#+ATTR_LATEX: :booktabs t
+| on | z |
+|----+---|
+| 1  | 2 |
+
+#+CAPTION: Code with a /caption/
+#+NAME: c1
+#+begin_src python -n
+print(1)
+x = {"a": 1}
+#+end_src
+
+#+begin_src emacs-lisp +n
+(a)
+#+end_src
+
+#+ATTR_LATEX: :options frame=single
+#+begin_src sh
+ls
+#+end_src
+
+#+NAME: named-only
+#+begin_src C
+int x;
+#+end_src
+
+#+begin_src nolang
+x
+#+end_src
+
+#+begin_src
+no language
+#+end_src
+
+#+begin_example
+ex
+#+end_example
+
+See [[c1]] and [[t1]].

@@ -1,0 +1,110 @@
+#+TITLE: Kitchen *sink* #1
+#+SUBTITLE: Everything at once
+#+AUTHOR: A. Writer
+#+DATE: 2030-01-01
+#+BIBLIOGRAPHY: typst_refs.bib
+#+OPTIONS: toc:2 pri:t p:t
+
+Intro with *bold*, /italic/, _underline_, +strike+, =verbatim `tick`=, ~code~, a_{sub}, b^{sup}, \alpha and 50% of #1 @home <tag> [x] $5 and a//b.
+A link [[https://example.com/a_b?c=1#d][with *desc*]], bare https://example.com, [[file:other.org][a file]] and a footnote[fn:1] used twice[fn:1], inline[fn:: Inline /note/.].
+Math $x^2 + alpha$ and $$sum_(i=1)^n i$$ and \(a/b\). Dashes -- and --- and dots... Line\\
+break. A target <<here>> and [[here][link to it]] and [[*Second][the second]] and [[#custom]] and [[tab-one]] and [[nowhere]].
+Cite [cite:@knuth84] and [cite/t:@lamport86 p. 3] and [cite:see @knuth84; @lamport86].
+
+- item one
+  continued
+  - nested /x/
+    #+begin_src sh
+    echo hi
+    #+end_src
+- [X] done
+- [ ] open
+
+Ordered:
+1. first
+2. second
+5. [@5] fifth
+
+Terms:
+- Term :: description
+- Other: term :: more
+
+= not a heading
+/ not a term
+
+#+NAME: tab-one
+#+CAPTION: A table with a /caption/
+| Name | N |   |
+|------+---+---|
+| / | < | > |
+| a | 1 | [x] |
+| b | 2 |   |
+
+| plain | table |
+
+#+begin_quote
+Quoted *words*.
+
+Second paragraph.
+#+end_quote
+
+#+begin_center
+Centred.
+#+end_center
+
+#+begin_verse
+Line one
+   indented two
+
+new stanza
+#+end_verse
+
+#+begin_note
+A note block.
+#+end_note
+
+#+CAPTION: Some code
+#+begin_src python -n
+print("```")
+x = 1
+#+end_src
+
+#+begin_example
+plain *text*
+#+end_example
+
+: fixed width
+
+-----
+
+#+TYPST: #text(fill: blue)[raw typst line]
+
+#+begin_export typst
+#rect[export block]
+#+end_export
+
+#+begin_export latex
+\LaTeX only
+#+end_export
+
+Snippet @@typst:#smallcaps[typst]@@ @@latex:\LaTeX@@ here.
+
+* TODO [#A] First heading                                          :tag:other:
+SCHEDULED: <2030-01-02 Wed>
+Text under first.
+** Sub heading
+:PROPERTIES:
+:CUSTOM_ID: custom
+:END:
+Sub text.
+*** Third
+**** Fourth, below the headings
+Deep text.
+**** Another deep one
+* Second
+:PROPERTIES:
+:UNNUMBERED: t
+:END:
+Unnumbered text.
+* DONE Third heading with `tick` and #hash
+[fn:1] The /note/ text.

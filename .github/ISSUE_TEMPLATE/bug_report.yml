@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem with orgplus
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security problems, please follow SECURITY.md.
+        Use synthetic Org text. Remove private paths, credentials, calendar IDs and personal details.
+  - type: input
+    id: version
+    attributes:
+      label: orgplus version or commit
+      description: "Run :lua print(require('orgplus').version) or use the checkout revision."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Neovim version and operating system
+      description: Include the first line of nvim --version and your OS version.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Minimal setup
+      description: Include only relevant options. Mention whether the problem occurs in bin/trial.
+      render: lua
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample Org text
+      description: Replace private data with fictional examples.
+      render: org
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the commands or keys you used and the starting cursor position.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: "Include relevant errors or redacted excerpts of :checkhealth orgplus."
+    validations:
+      required: true

@@ -1,0 +1,51 @@
+#+OPTIONS: toc:nil H:1 num:t
+
+Verse and lists.
+
+#+begin_verse
+  Great clouds overhead
+Tiny black birds rise and fall
+    Snow covers Emacs *bold*
+
+      ---AlexSchroeder
+#+end_verse
+
+- top
+  1. inner one
+  2. inner two
+
+     Inner para.
+- term :: with desc
+- [X] done :: tagged box
++ plus item
+
+Text between.
+
+ * star item
+ * second star
+
+10. ten
+11. eleven
+
+- a
+-
+
+  loose
+
+* First
+** Second level A
+   text
+** Second level B
+*** Third
+* Last :tag:
+  A radio <<<target>>> and <<plain target>> here. Then [[plain target][go]].
+  # comment inside
+  After comment.
+
+  -----
+  Text right after rule.
+  : fixed
+  :   indented fixed
+  Text after fixed.
+  | t | u |
+  Text after table.

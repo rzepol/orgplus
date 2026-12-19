@@ -1,0 +1,63 @@
+#+TITLE: Sample *doc*
+#+AUTHOR: A. Writer
+#+OPTIONS: toc:nil
+
+Intro paragraph with *bold*, /italic/, _under_, =verb=, ~code~, +strike+,
+a [[https://example.com][link]], a bare https://example.org link and x^2 H_{2}O.
+Second line \\
+after break. Entity \alpha and --- dashes -- here... "quotes".
+
+* TODO [#A] First heading                                          :tag1:tag2:
+  SCHEDULED: <2030-01-02 Wed>
+  :PROPERTIES:
+  :CUSTOM_ID: first
+  :END:
+  Text under first[fn:1]. See [[#first][here]] and [[Second heading]].
+
+** Sub heading
+   - item one
+   - item two
+     - nested a
+     - nested b
+   - [X] checked
+   - [ ] unchecked
+
+   1. first
+   2. second
+
+   - term :: description
+   - other :: more
+
+* Second heading
+  | a | b |
+  |---+---|
+  | 1 | 2 |
+
+  #+begin_src python
+  print("hi < there")
+  #+end_src
+
+  #+begin_example
+  example & text
+  #+end_example
+
+  : fixed width
+
+  #+begin_quote
+  Quoted text.
+  #+end_quote
+
+  #+begin_center
+  Centered
+  #+end_center
+
+  #+begin_verse
+  Line one
+    indented two
+  #+end_verse
+
+  -----
+
+  <2030-01-02 Wed> and [2030-01-03 Thu 10:00]
+
+[fn:1] The footnote.

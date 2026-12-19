@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Neovim ${{ matrix.version }} / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: ${{ matrix.version == 'nightly' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v0.13.0, nightly]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Neovim
+        env:
+          VERSION: ${{ matrix.version }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=nvim-linux-x86_64.tar.gz
+          digest=sha256:c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+          if [[ "$VERSION" == nightly ]]; then
+            digest=$(curl -fsSL --retry 3 https://api.github.com/repos/neovim/neovim/releases/tags/nightly |
+              jq -er --arg file "$archive" '.assets[] | select(.name == $file) | .digest')
+          fi
+          curl -fsSL --retry 3 "https://github.com/neovim/neovim/releases/download/$VERSION/$archive" -o "$archive"
+          echo "${digest#sha256:}  $archive" | sha256sum -c -
+          tar -xzf "$archive"
+          echo "$PWD/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Install StyLua
+        if: matrix.version == 'v0.13.0'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip -o stylua.zip
+          echo '0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849  stylua.zip' | sha256sum -c -
+          unzip -q stylua.zip -d tools
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+      - name: Build, lint and smoke-test the unpacked source distribution
+        if: matrix.version == 'v0.13.0'
+        run: make dist-check JOBS=2
+      - name: Exercise public workflows on nightly
+        if: matrix.version == 'nightly'
+        env:
+          ORGPLUS_STRICT: '1'
+        run: make test-fast JOBS=2
+      - name: Check for unexpected changes to tracked files
+        run: git diff --exit-code
+
+  integration:
+    name: Emacs comparisons, integrations and upstream tests / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container: archlinux:base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install current Neovim, Emacs and integration tools
+        run: |
+          pacman -Syu --needed --noconfirm --noprogressbar \
+            git make gcc neovim emacs-nox tzdata curl gnupg openssl \
+            gawk graphviz lua nodejs perl python ruby sqlite \
+            gnuplot groff imagemagick libical libxml2 pandoc-cli poppler rsync texinfo typst unzip zip \
+            biber python-pygments texlive-bibtexextra texlive-binextra texlive-fontsrecommended \
+            texlive-latexextra texlive-latexrecommended texlive-pictures texlive-plaingeneric texlive-xetex ttf-liberation
+          sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+          locale-gen
+          echo /usr/bin/vendor_perl >> "$GITHUB_PATH"
+          echo /usr/bin/core_perl >> "$GITHUB_PATH"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install the Plenary test harness
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: nvim-lua/plenary.nvim
+          ref: 74b06c6c75e4eeb3108ec01852001636d85a932b
+          path: tests/.deps/plugins/plenary
+          persist-credentials: false
+      - name: Prepare the Typst math package for isolated workers
+        run: |
+          curl -fsSL --retry 3 https://packages.typst.org/preview/mitex-0.2.7.tar.gz -o /tmp/mitex.tar.gz
+          echo '0159e214845e49cbdc332d9d572da112dae5ad248072e0a7680d38c8307c2e15  /tmp/mitex.tar.gz' | sha256sum -c -
+          cache="$HOME/.cache/typst/packages"
+          mkdir -p "$cache/preview/mitex/0.2.7"
+          tar -xzf /tmp/mitex.tar.gz -C "$cache/preview/mitex/0.2.7"
+          echo "TYPST_PACKAGE_CACHE_PATH=$cache" >> "$GITHUB_ENV"
+      - name: Run both suites with all integration tests required
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          nvim --version
+          emacs -Q --batch --eval "(progn (require 'org) (message \"Emacs %s / Org %s\" emacs-version (org-version)))"
+          typst --version
+          make ci JOBS=4
+          git diff --exit-code

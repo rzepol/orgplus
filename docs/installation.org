@@ -1,0 +1,22 @@
+#+OPTIONS: H:9 ^:nil
+* Installation
+
+** Installation methods
+
+Load orgplus with a plugin manager or add the checkout to Neovim's runtime
+path. Use only one copy of the Org plugin. A separate installation of
+nvim-orgmode conflicts with the modules bundled here.
+
+#+begin_src lua
+vim.opt.rtp:prepend(vim.fn.expand('~/src/orgplus'))
+require('orgplus').setup()
+#+end_src
+
+Neovim 0.13 or newer is required. If no Org parser is available, the
+first setup uses Git and a C11 compiler to build tree-sitter-org from a
+pinned commit. For offline installation see =:help orgplus-parser=.
+Use =:checkhealth orgplus= to check the installation.
+
+** Useful links
+- [[file:./configuration.org][Configuration]]
+- [[file:./plugins.org][Plugins]]

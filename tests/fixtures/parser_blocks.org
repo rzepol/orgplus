@@ -1,0 +1,31 @@
+#+TITLE: Literal Org examples
+* Examples
+#+begin_example
+#+begin_src lua
+print("not executable")
+,#+end_src
+:entry-id: example/team@example.org
+#+end_example
+
+#+name: literal
+#+begin_src org
+,* Escaped heading
+,#+end_src
+:entry-id: code/team@example.org
+#+end_src
+
+** Code
+  #+NAME: greeting
+  #+BEGIN_SRC lua :results output
+  print("hello")
+  #+END_SRC
+
+* Real event
+:PROPERTIES:
+:entry-id: real/team@example.org
+:org-gcal-managed: gcal
+:END:
+:org-gcal:
+<2030-03-04 Mon 12:00-13:00>
+:entry-id: description/team@example.org
+:END:

@@ -1,0 +1,26 @@
+#+TITLE: Calendar and tasks
+#+TODO: NEXT(n) TODO(t) | DONE(d)
+* NEXT [#A] Release plan :project:work:
+  SCHEDULED: <2030-03-04 Mon 09:00-10:00 +1w> DEADLINE: <2030-03-08 Fri>
+  :PROPERTIES:
+  :entry-id: parent/team@example.org
+  :LOCATION: Room 2: East
+  :END:
+  :LOGBOOK:
+  - Note taken on [2030-03-01 Fri 10:00]
+  :END:
+  Notes before the children.
+
+*** TODO Child with a skipped level :work:
+    :PROPERTIES:
+    :Entry-ID: child/team@example.org
+    :Effort: 1:30
+    :END:
+    Text with a literal * in it.
+    * A list item
+
+** DONE Earlier task
+   CLOSED: [2030-03-01 Fri 11:00]
+   Body.
+* Other
+  A paragraph.

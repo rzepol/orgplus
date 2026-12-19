@@ -1,0 +1,19 @@
+#+TITLE: Work (synthetic fixture)
+
+* Projects
+** TODO Ship release
+  :PROPERTIES:
+  :ORDERED:  t
+  :END:
+*** TODO Write changelog
+  SCHEDULED: <2030-03-04 Mon>
+*** TODO Tag version
+*** TODO Announce
+** WORKING Quarterly report                                          :REPORT:
+  DEADLINE: <2030-03-09 Sat>
+** DELEGATED Budget review
+  SCHEDULED: <2030-03-06 Wed 14:00>
+** CANCELLED Offsite planning
+* Meetings
+** Weekly standup
+  SCHEDULED: <2030-02-25 Mon 09:30-09:45 +1w>

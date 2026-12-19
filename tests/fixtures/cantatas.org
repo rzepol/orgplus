@@ -1,0 +1,8 @@
+#+TITLE: Cantatas (synthetic fixture)
+
+* Lent
+** <2030-03-17 Sun> Reminiscere — 2. Sonntag der Fastenzeit
+*** BWV 0001 Example cantata one
+*** BWV 0002 Example cantata two
+** <2030-03-24 Sun> Oculi — 3. Sonntag der Fastenzeit
+*** BWV 0003 Example cantata three

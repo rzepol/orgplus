@@ -1,0 +1,68 @@
+#+TITLE: Personal (synthetic fixture)
+#+TAGS: HOME(h) PHONE(p) COMPUTER(c)
+
+* Tasks
+** TODO Rebalance funds                                            :COMPUTER:
+  SCHEDULED: <2030-03-04 Mon>
+** NEXT Call parents                                                  :PHONE:
+  SCHEDULED: <2030-03-02 Sat ++1w>
+  :PROPERTIES:
+  :LAST_REPEAT: [2030-02-23 Sat 10:00]
+  :END:
+  :LOGBOOK:
+  - State "DONE"       from "NEXT"       [2030-02-23 Sat 10:00]
+  - State "DONE"       from "NEXT"       [2030-02-16 Sat 09:12]
+  :END:
+** TODO Complete tasks in NY
+  DEADLINE: <2030-03-06 Wed> SCHEDULED: <2030-03-05 Tue>
+** WAITING Reply from landlord                                         :HOME:
+** SOMEDAY Scan old photos
+** TODO Renew passport
+  DEADLINE: <2030-03-08 Fri -3d>
+** TODO Pay quarterly taxes
+  SCHEDULED: <2030-01-15 Tue .+3m>
+** DONE Book hotel
+  :LOGBOOK:
+  - State "DONE"       from "TODO"       [2030-02-01 Fri 08:30]
+  :END:
+* Calendar
+** 2030
+*** Mar
+**** XX1234: MDW=>LGA
+  SCHEDULED: <2030-03-05 Tue 08:05-10:15>
+  :PROPERTIES:
+  :TIMEZONE: US/Central
+  :calendar-id: someone@example.com
+  :org-gcal-managed: org
+  :ETag:     "3543785121548382"
+  :entry-id: abcdefghijklmnop0123456789/someone@example.com
+  :END:
+**** Dinner @ Casa Example
+  SCHEDULED: <2030-03-07 Thu 17:00-19:00>
+  :PROPERTIES:
+  :TIMEZONE: US/Eastern
+  :calendar-id: someone@example.com
+  :org-gcal-managed: org
+  :END:
+  Some notes about the dinner.
+**** Drinks in Lisbon
+  SCHEDULED: <2030-03-08 Fri 20:00-22:30>
+  :PROPERTIES:
+  :TIMEZONE: Europe/Lisbon
+  :LOCATION: Rua Exemplo 1
+  :END:
+**** Dentist
+  SCHEDULED: <2030-03-07 Thu 09:00>
+**** In NYC
+  SCHEDULED: <2030-03-05 Tue>
+**** Conference <2030-03-06 Wed>--<2030-03-08 Fri>
+**** XX4321: LGA=>MDW
+  SCHEDULED: <2030-03-10 Sun 18:30-20:05>
+  :PROPERTIES:
+  :TIMEZONE: US/Eastern
+  :END:
+* Notes
+** Shell snippet
+#+begin_src sh
+echo "* not a headline"
+#+end_src

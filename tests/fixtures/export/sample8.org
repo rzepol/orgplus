@@ -1,0 +1,34 @@
+#+TITLE: Eight
+#+OPTIONS: toc:nil num:nil
+
+A paragraph ending with a link [[https://example.com][x]]
+next line starting. A footnote[fn:1] mid text and another[fn:2].
+Sub_script and a_{long sub} and x^{*} and y^* and E=mc^2. And 5^th and a^b^c.
+Under_score_words and snake_case and __init__ and *b*/i/ and /a/b/ path /usr/bin/x.
+Entities: \pi \rarr \nbsp{}x \copy \eacute \Alpha\beta \notanentity \to \leq.
+Dashes: a---b a--b a - b ---. Ellipsis.... Shy\-phen.
+Quotes: "double" 'single' it's. Tilde ~ and equals = alone and a=b=c and ~~ and ==.
+Bold at start: *b*, at end *e*
+*whole line bold*
+Times 3*4*5 and * star and *  not* and *not  * and *a
+b
+c* too far.
+Brackets: [not a link] and [[broken and [1] and [fn::inline *bold* note] and [10%] [3/7].
+Angle: <notalink> and <2030-01-01> and a<b>c and <<target>> text.
+Mixed *bold with =verb=* and /italic with [[https://e.com][link]]/ and _u *b /i +s+/*_ ok.
+Verbatim edge: =a b= =a= == = a = ~code with *stars*~ and =a
+b= multi.
+Code then punct: =x=, ~y~; (=z=) "=q=" '=w=' -=m=- {=n=}.
+Line break at end \\
+Not a break \\ here.
+Macro {{{title}}} and {{{keyword(TITLE)}}}.
+Timestamp range <2030-01-01 Tue>--<2030-01-03 Thu> and [2030-01-01 Tue 10:00-11:00] and <2030-01-01 Tue +1w>.
+URLs: http://example.com/path?a=1&b=2, https://example.com. and (https://example.com/x) and file:notes.txt and doi:10.1/x.
+
+[fn:1] Simple.
+[fn:2] Second with =code= and
+a second line.
+
+  Second paragraph of the footnote.
+
+After the footnotes.

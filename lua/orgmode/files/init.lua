@@ -1,0 +1,411 @@
+local Promise = require('orgmode.utils.promise')
+local glob = require('orgmode.utils.glob')
+local OrgFile = require('orgmode.files.file')
+local utils = require('orgmode.utils')
+local config = require('orgmode.config')
+local ts_utils = require('orgmode.utils.treesitter')
+local Listitem = require('orgmode.files.elements.listitem')
+
+---@class OrgFilesOpts
+---@field paths string | string[]
+---@field cache? boolean Store the instances to cache and retrieve it later if paths are the same
+
+---@class OrgLoadFileOpts
+---@field from_buffer? boolean Use the visible text for a cursor command, without moving the target by reloading
+---@field persist? boolean Persist the file in the list of loaded files if it belongs to path
+
+---@class OrgFiles
+---@field cache? boolean
+---@field cached_instances table<string, { files: OrgFiles, paths: string | string[] }>
+---@field paths string[]
+---@field files table<string, OrgFile> table with files that are part of paths
+---@field all_files table<string, OrgFile> all loaded files, no matter if they are part of paths
+---@field load_state 'loading' | 'loaded' | nil
+---@field _path_cache? string[] Result of the last path discovery, valid until the next load or unload
+---@field load_promise? OrgPromise<OrgFiles> Promise of the load that is currently in progress
+local OrgFiles = {
+  cached_instances = {},
+}
+OrgFiles.__index = OrgFiles
+
+---@param opts OrgFilesOpts
+---@return OrgFiles
+function OrgFiles:new(opts)
+  local data = {
+    files = {},
+    all_files = {},
+    load_state = nil,
+    cache = opts.cache or false,
+  }
+  setmetatable(data, self)
+  data.paths = self:_setup_paths(opts.paths)
+  return data:cache_and_return()
+end
+
+function OrgFiles:cache_and_return()
+  if not self.cache then
+    return self
+  end
+  local key = table.concat(self.paths)
+  local cached = OrgFiles.cached_instances[key]
+  if cached then
+    return cached
+  end
+  OrgFiles.cached_instances[key] = self
+  return self
+end
+
+---@param force? boolean Force reload all files
+---@return OrgPromise<OrgFiles>
+function OrgFiles:load(force)
+  if self.load_promise then
+    if force then
+      -- A requested rediscovery must not race the initial background load.
+      return self.load_promise:next(function()
+        return self:load(true)
+      end)
+    end
+    return self.load_promise
+  end
+  if not force and self.load_state == 'loaded' then
+    return Promise.resolve(self)
+  end
+
+  self.load_state = 'loading'
+  self.load_promise = self
+    :_discover_files()
+    :next(function(filenames)
+      return Promise.map(function(filename, index)
+        return self:load_file(filename):next(function(orgfile)
+          if orgfile then
+            orgfile.index = index
+            self.files[orgfile.filename] = orgfile
+          end
+          return orgfile
+        end)
+      end, filenames, 50)
+    end)
+    :next(function()
+      self.load_state = 'loaded'
+      self.load_promise = nil
+      return self
+    end, function(err)
+      self.load_state = nil
+      self.load_promise = nil
+      error(err, 0)
+    end)
+
+  return self.load_promise
+end
+
+---@deprecated Use `load_file` with `persist` option instead
+---@param filename string
+---@return OrgPromise<OrgFile | false>
+function OrgFiles:add_to_paths(filename)
+  return self:load_file(filename, { persist = true })
+end
+
+---@deprecated Use `load_file_sync` with `persist` option instead
+---@param filename string
+---@param timeout? number
+---@return OrgFile | false
+function OrgFiles:add_to_paths_sync(filename, timeout)
+  return self:add_to_paths(filename):wait(timeout)
+end
+
+---@return string[]
+function OrgFiles:get_tags()
+  local tags = {}
+  for _, orgfile in ipairs(self:all()) do
+    if not orgfile:is_archive_file() then
+      for _, tag in ipairs(orgfile:get_tags()) do
+        tags[tag] = 1
+      end
+    end
+  end
+  local taglist = vim.tbl_keys(tags)
+  table.sort(taglist)
+  return taglist
+end
+
+function OrgFiles:unload()
+  self.files = {}
+  self.all_files = {}
+  self.paths = {}
+  self.load_state = nil
+  self._path_cache = nil
+  self.load_promise = nil
+  return self
+end
+
+function OrgFiles:get_clocked_headline()
+  for _, file in ipairs(self:all()) do
+    if not file:is_archive_file() and file:has_running_clock_candidate() then
+      for _, headline in ipairs(file:get_headlines()) do
+        if headline:is_clocked_in() then
+          return headline
+        end
+      end
+    end
+  end
+  return nil
+end
+
+function OrgFiles:get_current_file()
+  local filename = utils.current_file_path()
+  local orgfile = self:load_file_sync(filename)
+  assert(orgfile, 'Current file not found or not an org file')
+  return orgfile
+end
+
+---@return OrgFile[]
+function OrgFiles:all()
+  self:ensure_loaded()
+  local valid_files = {}
+  local filenames = self:_files()
+  for i, file in ipairs(filenames) do
+    if self.files[file] then
+      self.files[file].index = i
+      table.insert(valid_files, self.files[file])
+    end
+  end
+  return valid_files
+end
+
+---@return string[]
+function OrgFiles:filenames()
+  return vim.tbl_map(function(file)
+    return file.filename
+  end, self:all())
+end
+
+---@param filename string
+---@param opts? OrgLoadFileOpts
+---@return OrgPromise<OrgFile | false>
+function OrgFiles:load_file(filename, opts)
+  opts = opts or {}
+  filename = vim.fn.resolve(vim.fn.fnamemodify(filename, ':p'))
+
+  ---@param file OrgFile
+  ---@return OrgPromise<nil>
+  local persist_if_required = function(file)
+    if self.files[filename] or not opts.persist then
+      return Promise.resolve()
+    end
+    -- Whether a file that was just created belongs to the configured paths is
+    -- the one question the cache cannot answer, because the cache predates the
+    -- file. Runs once per newly persisted file, not per lookup.
+    return self:_discover_files():next(function(all_paths)
+      if vim.tbl_contains(all_paths, filename) then
+        self.files[filename] = file
+      end
+    end)
+  end
+
+  local file = self.all_files[filename]
+  if file then
+    return file:reload(opts.from_buffer):next(function(current)
+      if not current then
+        self.files[filename] = nil
+        self.all_files[filename] = nil
+        return false
+      end
+      return persist_if_required(current):next(function()
+        return current
+      end)
+    end)
+  end
+
+  return OrgFile.load(filename, opts.from_buffer):next(function(orgfile)
+    if not orgfile then
+      return orgfile
+    end
+    self.all_files[filename] = orgfile
+    return persist_if_required(orgfile):next(function()
+      return orgfile
+    end)
+  end)
+end
+
+---@param filename string
+---@param opts? OrgLoadFileOpts
+---@return OrgFile | false
+function OrgFiles:load_file_sync(filename, opts, timeout)
+  return self:load_file(filename, opts):wait(timeout)
+end
+
+---@param filename string
+---@param opts? OrgLoadFileOpts
+---@return OrgFile
+function OrgFiles:get(filename, opts)
+  local file = self:load_file_sync(filename, opts)
+  assert(file, 'File ' .. filename .. ' not found or is in invalid format')
+  return file
+end
+
+function OrgFiles:reload(filename)
+  return self:load_file(filename)
+end
+
+---@param cursor? table (1, 0) indexed base position tuple
+---@return OrgHeadline
+function OrgFiles:get_closest_headline(cursor)
+  local file = self:load_file_sync(utils.current_file_path(), { from_buffer = true })
+  assert(file, 'Current file is not a valid org file')
+  local headline = file:get_closest_headline(cursor)
+  assert(headline, 'No headline found')
+  return headline
+end
+
+function OrgFiles:get_closest_listitem()
+  local get_listitem_node = function()
+    local node_at_cursor = ts_utils.get_node_at_cursor()
+    if node_at_cursor and node_at_cursor:type() == 'list' then
+      return node_at_cursor:named_child(0)
+    end
+    return ts_utils.closest_node(node_at_cursor, 'listitem')
+  end
+
+  local node = get_listitem_node()
+  if node then
+    return Listitem:new(node, self:get_current_file())
+  end
+  return nil
+end
+
+---@param cursor? table (1, 0) indexed base position tuple
+---@return OrgHeadline | nil
+function OrgFiles:get_closest_headline_or_nil(cursor)
+  local file = self:load_file_sync(utils.current_file_path(), { from_buffer = true })
+  return file and file:get_closest_headline_or_nil(cursor) or nil
+end
+
+---@param force? boolean
+---@param timeout? number
+---@return OrgFiles
+function OrgFiles:load_sync(force, timeout)
+  return self:load(force):wait(timeout)
+end
+
+---@param title string
+---@param exact? boolean
+---@return OrgHeadline[]
+function OrgFiles:find_headlines_by_title(title, exact)
+  local headlines = {}
+  for _, orgfile in ipairs(self:all()) do
+    for _, headline in ipairs(orgfile:find_headlines_by_title(title, exact)) do
+      table.insert(headlines, headline)
+    end
+  end
+  return headlines
+end
+
+---@param property_name string
+---@param term string
+---@return OrgHeadline[]
+function OrgFiles:find_headlines_with_property_matching(property_name, term)
+  local headlines = {}
+  for _, orgfile in ipairs(self:all()) do
+    for _, headline in ipairs(orgfile:find_headlines_with_property_matching(property_name, term)) do
+      table.insert(headlines, headline)
+    end
+  end
+  return headlines
+end
+
+---@param property_name string
+---@param term string
+---@return OrgHeadline[]
+function OrgFiles:find_headlines_with_property(property_name, term)
+  local headlines = {}
+  for _, orgfile in ipairs(self:all()) do
+    for _, headline in ipairs(orgfile:find_headlines_with_property(property_name, term)) do
+      table.insert(headlines, headline)
+    end
+  end
+  return headlines
+end
+
+---@param property_name string
+---@param term string
+---@return OrgFile[]
+function OrgFiles:find_files_with_property(property_name, term)
+  local files = {}
+  for _, orgfile in ipairs(self:all()) do
+    local property = orgfile:get_property(property_name)
+    if property and property:lower() == term:lower() then
+      table.insert(files, orgfile)
+    end
+  end
+  return files
+end
+
+---@param term string
+---@param no_escape boolean
+---@param search_extra_files boolean
+---@return OrgHeadline[]
+function OrgFiles:find_headlines_matching_search_term(term, no_escape, search_extra_files)
+  local headlines = {}
+  local ignore_archive_flag = search_extra_files
+    and vim.tbl_contains(config.org_agenda_text_search_extra_files, 'agenda-archives')
+  for _, orgfile in ipairs(self:all()) do
+    for _, headline in ipairs(orgfile:find_headlines_matching_search_term(term, no_escape, ignore_archive_flag)) do
+      table.insert(headlines, headline)
+    end
+  end
+  return headlines
+end
+
+---@param filename string
+---@param action fun(...:OrgFile):any
+function OrgFiles:update_file(filename, action)
+  local file = self:load_file_sync(filename)
+  if not file then
+    return Promise.resolve()
+  end
+  return file:update(action)
+end
+
+function OrgFiles:ensure_loaded()
+  if self.load_state ~= 'loaded' then
+    self:load():wait(20000, 5)
+  end
+  return true
+end
+
+---@private
+---@param paths string | string[] | nil
+---@return string[]
+function OrgFiles:_setup_paths(paths)
+  if not paths or paths == '' or (type(paths) == 'table' and vim.tbl_isempty(paths)) then
+    return {}
+  end
+
+  if type(paths) ~= 'table' then
+    return { paths }
+  end
+
+  return paths
+end
+
+---Find the files from the configured paths again, and cache the result
+---@private
+---@return OrgPromise<string[]>
+function OrgFiles:_discover_files()
+  return Promise.async(function()
+    local files = vim.tbl_map(vim.fn.resolve, glob.find(self.paths, utils.is_org_file))
+    self._path_cache = files
+    return files
+  end)
+end
+
+---@private
+---@return string[]
+function OrgFiles:_files()
+  if not self._path_cache then
+    self:_discover_files():wait()
+  end
+  return self._path_cache
+end
+
+return OrgFiles

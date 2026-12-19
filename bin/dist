@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run from the project root. Build from Git objects, never from a directory
+# that might also contain trial files, local credentials or a compiled parser.
+set -eu
+
+tree=$(git rev-parse --verify --end-of-options "${1:-HEAD}^{tree}")
+version=$(git show "$tree:lua/orgplus/version.lua" | sed -n "s/^return '\([0-9][0-9A-Za-z.-]*\)'$/\1/p")
+if [ -z "$version" ]; then
+  echo 'Missing orgplus version in the selected revision' >&2
+  exit 1
+fi
+name=orgplus-$version
+archive=$name.tar.gz
+mkdir -p dist
+stage=$(mktemp -d dist/.build.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+
+# A tree carries no commit metadata. Use a fixed timestamp for repeat builds
+# and list the public roots explicitly, including the tests and their fixtures.
+git -c tar.umask=0022 archive --format=tar.gz --mtime=2000-01-01T00:00:00Z --prefix="$name/" \
+  --output="$stage/$archive" "$tree" -- \
+  .gitattributes .githooks .github .gitignore CHANGELOG.md CONTRIBUTING.md \
+  LICENSE LICENSE-nvim-orgmode Makefile README.md SECURITY.md THIRD_PARTY_NOTICES.md \
+  bin doc docs ftplugin indent lsp lua parser/.gitignore queries stylua.toml syntax tests trial
+
+tar -tzf "$stage/$archive" > "$stage/files"
+if grep -E '/(ai|\.git|\.deps|\.xdg-trial|\.xdg-test|trial/org)/|/(orgplus-gcal\.json|gcal-token\.json|\.env|nvim\.log)$|\.(so|dll|dylib|pem|key)$' "$stage/files"; then
+  echo 'Unexpected local or private files in the source archive' >&2
+  exit 1
+fi
+if [ "${CHECK_DIST:-0}" = 1 ]; then
+  tar -xzf "$stage/$archive" -C "$stage"
+  test -x "$stage/$name/bin/trial"
+  test -x "$stage/$name/bin/dist"
+  test -s "$stage/$name/docs/agenda.png"
+  test -s "$stage/$name/doc/tags"
+  ORGPLUS_STRICT=1 make --no-print-directory -C "$stage/$name" lint test-fast
+fi
+(cd "$stage" && sha256sum "$archive" > "$archive.sha256")
+mv "$stage/$archive" "$stage/$archive.sha256" dist/
+echo "Built dist/$archive and dist/$archive.sha256"

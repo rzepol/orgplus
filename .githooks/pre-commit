@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs both test suites before a commit. Enable once per clone with:
+#   git config core.hooksPath .githooks
+# Skip for a single commit with: git commit --no-verify
+make --no-print-directory check >/tmp/orgplus-precommit.log 2>&1 || {
+  tail -n 40 /tmp/orgplus-precommit.log
+  echo "pre-commit: tests failed (full output in /tmp/orgplus-precommit.log)"
+  exit 1
+}

@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an Org workflow or an improvement to orgplus
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: What would you like to do?
+      description: Describe the workflow, what happens today and what would help.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or Emacs behavior
+      description: Include synthetic Org text, expected output or a relevant Emacs Org command. Omit personal information.

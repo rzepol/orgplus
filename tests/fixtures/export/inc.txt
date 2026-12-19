@@ -1,0 +1,4 @@
+echo one
+* star
+echo three
+echo four

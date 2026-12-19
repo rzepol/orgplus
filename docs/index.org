@@ -1,0 +1,48 @@
+#+OPTIONS: H:9 ^:nil
+* orgplus
+
+Org mode for Neovim 0.13 and newer. Open a link with =<Leader>oo=.
+Use =:help org= for keys and commands or =:checkhealth orgplus= for diagnostics.
+
+** Quick start
+:PROPERTIES:
+:CUSTOM_ID: quick-start
+:END:
+Follow the [[file:./tutorial.org][hands-on tutorial]] to work with a scratch copy of an Org file.
+
+With the default preset, run =:Org capture t= and type a task title.
+Press =Esc= then =Ctrl-C= to file it. Run =:Org agenda n= to see the week
+and all open tasks. Press =Enter= on a task to visit its heading.
+Press =g?= in an Org file or the agenda to see the configured keys.
+
+** Guides
+:PROPERTIES:
+:CUSTOM_ID: getting-started
+:END:
+- [[file:./installation.org][Installation]], [[file:./setup.md][setup and keys]] and [[file:./troubleshoot.org][troubleshooting]]
+- [[file:./migration.md][Switching from Emacs Org, nvim-orgmode or earlier orgplus defaults]]
+- [[file:./editing.md][Editing]], [[file:./capture.md][capture and filing]], [[file:./agenda.md][tasks and agenda]] and [[file:./calendar.md][calendars]]
+- [[file:./tables.md][Tables]], [[file:./files.md][links and files]], [[file:./babel.md][source blocks]] and [[file:./export.md][export and publishing]]
+- [[file:./configuration.org][Core configuration]], [[file:../CHANGELOG.md][release notes]], [[file:../SECURITY.md][security and privacy]] and [[file:./contributing.org][contributing]]
+
+** API docs
+:PROPERTIES:
+:CUSTOM_ID: api-docs
+:END:
+See =:help OrgApi= or [[file:../doc/orgmode_api.txt][the Lua API reference]].
+
+** Globals and commands
+:PROPERTIES:
+:CUSTOM_ID: globals-and-commands
+:END:
+- =:Org help= opens this index in a new tab.
+- =:Org helpgrep= searches the Org documentation.
+- =:Org agenda= opens the agenda menu. Add a shortcut, as in =:Org agenda t=.
+- =:Org capture= opens the template menu. Use =:Org capture n= for a note.
+- =:Org install_treesitter_grammar= installs the Org parser. See =:help orgplus-parser=.
+- =:Org store_link= stores a link to the current heading in the agenda or an Org file.
+- =:Org indent_mode= toggles virtual indentation. See [[file:./configuration.org::#org_startup_indented][org_startup_indented]].
+
+The Lua global =Org= also exposes these commands. Use =Org.agenda()=
+for the menu, =Org.agenda.m()= for tags, =Org.capture.t()= to capture a
+task or =Org.store_link()= to store a link.

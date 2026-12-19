@@ -1,0 +1,877 @@
+*orgplus.txt*    Org mode for Neovim: keys, commands and setup
+
+                                                        *org* *Org* *orgplus*
+
+Start with |org-quickstart|. See |org-setup| for orgplus settings and
+|orgmode.txt| for options inside the `orgmode` table. Run `:Org help`
+to browse the bundled documentation.
+
+    1. Keys ................................ |org-keys|
+    2. Commands ............................ |org-commands|
+    3. Setup ............................... |org-setup|
+    4. Time zones .......................... |org-timezones|
+    5. Google Calendar ..................... |org-gcal|
+    6. Files changed on disk ............... |org-disk|
+    License and credits .................... |orgplus-license|
+
+Getting started                                               *org-quickstart*
+
+Use Neovim 0.13 or newer. See |org-setup| and |orgplus-parser| to install
+orgplus. Run `:checkhealth orgplus` to see the installed version and check
+the installation. In Lua, `require('orgplus').version` is the version string.
+
+Run bin/trial from the checkout to try a scratch copy. The trial uses
+Space as <Leader>. With a normal installation, the following steps use
+your own files. The default agenda reads ~/org/*.org.
+
+1. Run `:Org capture t` and type a task title. Press <Esc> then CTRL-C
+   to save. Confirm creation of refile.org if prompted. To cancel a
+   capture, press `<Leader>ok` in Normal mode.
+2. Run `:Org agenda n` for the week and open tasks, or `:Org agenda t`
+   for tasks alone. Press <CR> on a task to visit its heading.
+3. Use `<Leader>oT` to change its state and `:write` to save. Press `g?`
+   for the keys available in the current buffer.
+
+==============================================================================
+1. Keys                                                             *org-keys*
+
+Press `g?` in an org buffer or in the agenda for the complete list, grouped
+by purpose and showing the keys as they are configured.
+
+Every action on an entry is under the prefix `<Leader>o`, with the same key
+in an org buffer and on an agenda line. Keys that are not under the prefix
+are those that work like Vim's own motions and edits (|org-keys-other|), and
+the single letters of the agenda.
+
+Anywhere ~
+    `<Leader>oa`     open the agenda menu
+    `<Leader>oc`     capture a new entry
+
+Entry (org buffer and agenda) ~                               *org-keys-entry*
+    `<Leader>oT`     change the TODO state           (also `cit`; agenda: `t`)
+    `<Leader>oP`     previous TODO state             (also `ciT`)
+    `<Leader>ot`     set tags
+    `<Leader>o,`     set the priority
+    `<Leader>o+`     raise the priority              (also `ciR`; agenda: `+`)
+    `<Leader>o-`     lower the priority              (also `cir`; agenda: `-`)
+    `<Leader>ona`    add a note
+    `<Leader>ois`    schedule
+    `<Leader>oid`    set a deadline
+    `<Leader>or`     refile
+    `<Leader>oR`     refile a copy: the entry also stays where it is
+    `<Leader>o$`     archive
+    `<Leader>oA`     toggle the ARCHIVE tag
+    `<Leader>oxA`    archive below a sibling entry "Archive"
+    `<Leader>oxO`    toggle ORDERED: children must be closed in sequence
+    `<Leader>oxL`    preview a link in a float (text, heading, web page
+                     title, image or PDF page). Web links use curl. PDF
+                     previews use pdftoppm. Pictures require |vim.ui.img|.
+    `<Leader>oo`     open the link or date at the cursor
+                     (a PDF link opens in an external viewer, at its page)
+
+Dates (org buffer) ~                                          *org-keys-dates*
+    `<Leader>oi.`    insert a timestamp
+    `<Leader>oi!`    insert an inactive timestamp
+    `<Leader>odd`    change the date at the cursor   (also `cid`)
+    `<Leader>od!`    toggle active/inactive
+    `<Leader>ox\`    show entities (`\alpha`), sub/superscripts (`x^2`) and
+                     rules as characters, or as written
+                     (`org_pretty_entities`; display only)
+    `<Leader>oxV`    show the pictures of image links below them, or hide
+                     them (`org_startup_with_inline_images`; needs
+                     |vim.ui.img| and a terminal with Kitty graphics)
+    `<Leader>oxl`    show the formulas (`$x$`, `$$x$$`, \begin{...}) as
+                     pictures below their lines, or hide them; typeset by
+                     Typst (`org_startup_with_latex_preview`,
+                     `org_preview_scale`, `org_typst_math`)
+    `<Leader>oxt`    show timestamps in the custom format, or as written
+                     (`org_display_custom_times`,
+                     `org_time_stamp_custom_formats`; display only)
+
+Typing a date ~                                               *org-date-prompt*
+In the calendar window `i` asks for a date, read as Emacs reads it:
+    `+3d` `+2w` `+1m` `-2d`   from today (`++3d`: from the date shown)
+    `fri` `+2tue` `-wed`      the next Friday, the second Tuesday, last Wednesday
+    `17`                      the 17th, this month or next
+    `sep 15` `9/15` `9-15`    this year, or next when it has passed
+    `2031-9-15` `w4`          a date in full; Monday of ISO week 4
+    `3pm` `fri 15:00`         with a time; a time alone is today
+    `9:00-10:30` `11am+2:30`  with an end time
+`<CR>` in the calendar then accepts the date.
+
+Headings (org buffer) ~
+    `<Leader>oih`    new heading after this subtree
+    `<Leader>oit`    new TODO heading after this subtree
+    `<Leader>oiT`    new TODO heading on the next line
+    `<Leader>o*`     turn the line into a heading and back
+    `<Leader>oK`     move the subtree up
+    `<Leader>oJ`     move the subtree down
+
+Structure (org buffer) ~                                   *org-keys-structure*
+    `<Leader>osy`    copy the subtree (with a count: that many)
+    `<Leader>osd`    cut the subtree
+    `<Leader>osp`    paste a subtree after this one, at its level
+    `<Leader>osP`    paste a subtree before this entry, at its level
+    `<Leader>osc`    paste a subtree as a child of this entry
+    `<Leader>o^`     sort the children of the entry; on a list item, the list
+    `<Leader>osb`    change the bullet of the list:  -  +  *  1.  1)
+    `<Leader>osi`    lines (also selected ones) to list items, and back
+    `<Leader>osx`    give list items a checkbox `[ ]`, or take it away
+    `<Leader>o#`     count again for every heading counter `[/]` in the buffer
+    `<Leader>oib`    insert a block (src, quote, example, ...), or put one
+                     around the selected lines
+    `<Leader>oii`    insert an inline task
+    `<Leader>oif`    new footnote after the cursor; its definition goes under
+                     the heading "Footnotes" (made when missing). `<C-o>`
+                     goes back to where you were.
+    `<Leader>oiF`    footnotes: `s` sort, `r` renumber, `S` both,
+                     `n` normalize, `d` delete the one at the cursor
+    `<Leader>o/`     sparse tree: fold the file down to matching entries
+    `<Leader>osn`    narrow to this subtree; again to show the whole file
+    `<Leader>osN`    narrow to the block, table, list or paragraph at the cursor
+    `<Leader>os#`    show or hide heading numbers
+    `<Leader>os*`    show or hide bullets in place of heading stars
+
+A pasted subtree is moved to the level of the place it lands in. Subtrees
+are copied to and pasted from the register given before the key, as with
+Vim's own `y` and `p`.
+
+Sorting asks by what: `a` title, `n` number, `p` priority, `o` TODO state,
+`t` first timestamp, `s` scheduled, `d` deadline, `c` creation date,
+`r` a property; for a list `a`, `n`, `t` and `x` (checkbox). A capital
+letter sorts in reverse.
+
+A sparse tree asks for what to show: `r` a regular expression (Vim syntax),
+`t` open TODO entries, `T` one TODO keyword, `m` a tags/property match,
+`p` a property value, `d` deadlines that are due, `b` / `a` entries planned
+before / after a date, `D` all timestamps between two dates. Press `c` to
+cycle the date type before searching. `org_sparse_tree_default_date_type`
+accepts auto, both, all, scheduled, deadline, active, inactive or closed.
+Use |:lnext| to step through matches.
+
+Set `org_inlinetask_default_state` to insert a keyword with new tasks.
+Promote and demote change the heading and END together.
+`org_footnote_section` names the definitions heading. Set it to false to
+place definitions at the end of the section with the first reference.
+
+While narrowed, the rest of the file is hidden but still there: `:%s` and
+|:global| reach it. `gg` and `G` stay inside the subtree.
+
+A file sets how it opens with `#+STARTUP:` (`overview`, `content`,
+`showall`, `showeverything`, `show2levels` … `show5levels`, `num`, `nonum`,
+`indent`, `noindent`); an entry with a `:VISIBILITY:` property (`folded`,
+`children`, `content`, `all`).
+
+Tables (the table at the cursor) ~                           *org-keys-table*
+    `<M-Left>` `<M-Right>`    move the column (also `<Leader>o|h`, `<Leader>o|l`)
+    `<M-Up>` `<M-Down>`       move the row (also `<Leader>o|k`, `<Leader>o|j`)
+    `<M-S-Left>`            delete the column (also `<Leader>o|dc`)
+    `<M-S-Right>`           insert a column to the left (also `<Leader>o|ic`)
+    `<M-S-Up>`              delete the row (also `<Leader>o|dr`)
+    `<M-S-Down>`            insert a row above (also `<Leader>o|ir`)
+    `<Leader>o|-`           insert a rule below the row
+    `<Tab>` `<S-Tab>`        move to the next or previous table field
+    `<Leader>o|e`           edit formulas, one per line. Write with :w to
+                            update the Org buffer or discard edits with :q!
+    `<Leader>o|*`           work the formulas (`#+TBLFM:`) out again; also
+                            `<C-Space>` on the formula line
+    `<Leader>o|=`           set the formula of the column
+    `<Leader>o|@`           set the formula of the field
+    `<Leader>o^`            sort the rows by the column of the cursor
+    `<Leader>o|g`           plot the table with gnuplot, as its `#+PLOT:`
+                            lines say (2d, 3d, grid or radar)
+    `<Leader>o||`           make a table from the selected lines, or an empty one
+    `<Leader>o|I`           insert a CSV, TSV or blank-separated file as a table
+    `<Leader>o|E`           export CSV, TSV, Org, HTML, LaTeX or Texinfo
+    `<Leader>o|s`           shrink the column at the cursor to the width of
+                            its `<N>` cookie (to `…` without one), or expand
+    `<Leader>o|S`           shrink every column with a cookie, or expand the
+                            table; `#+STARTUP: shrink` does it on opening
+
+In the first column, `!` names columns, `^` names fields above it and `_`
+names fields below. A `$` row defines local parameters such as `rate=2`.
+Refer to names with `$rate`. Numeric file constants use `#+CONSTANTS:`.
+Use `$PROP_RATE` for an inherited property. In marked tables, column
+formulas apply to `#` and `*` rows. Only `#` rows recalculate on Tab,
+Shift-Tab and insert-mode Enter. To disable this set
+`org_table_allow_automatic_line_recalculation = false`.
+
+Google Calendar and files (org buffer and agenda) ~            *org-keys-gcal*
+    Calendar keys require gcal. The conflict key requires disk. See |org-setup|.
+    `<Leader>ogp`    push the entry: create or update its event
+    `<Leader>ogd`    dry run: show what a push would send
+    `<Leader>ogf`    fetch new and changed events into the org files
+    `<Leader>ogx`    delete the entry's event
+    `<Leader>ogl`    log in (one time)
+    `<Leader>oC`     list Syncthing conflict copies
+    `s`              agenda only: save all org files
+
+Not under the prefix ~                                        *org-keys-other*
+    `<Tab>` `<S-Tab>`      fold this heading / the whole file
+    `<<` `>>`              promote / demote the heading (`<s` `>s`: subtree)
+    `{` `}`                previous / next heading
+    `[[` `]]`              previous / next heading of the same level
+    `<C-a>` `<C-x>`        raise / lower the date part at the cursor
+    `<S-Up>` `<S-Down>`    date one day later / earlier
+    `<C-Space>`            toggle a checkbox
+    `<Leader><CR>`         new heading, list item or checkbox
+    `<Leader>oxp` `<Leader>oxP`  set / delete a property of the entry
+    `g?`                   key help
+
+Agenda ~                                                     *org-keys-agenda*
+    `<Leader>oa` `n`       the agenda with all TODO entries below it
+    `f` `b` `.`            later, earlier, today
+    `J`                    go to a date
+    `vd` `vw` `vm` `vy`    day, week, month, year view
+    `vl`                   log mode: also list what was closed and clocked
+    `vc`                   check clock durations, overlaps and gaps
+    `<Leader>ov`           open a separate agenda alongside this one
+    `<Leader>oxc`          edit the entries in column view |org-columns|
+    `<Leader>ow`           export as text, HTML, Org, iCalendar, PDF or PS
+    `ve`                   entry text mode: the first lines of each entry
+                           below its line
+    `vf`                   follow mode: the other window shows the entry of
+                           the cursor line; `go` shows it once
+    `R`                    clock report for the days shown
+    `/`                    filter, e.g. `+top=Project+effort<=1:00`
+    `~`                    limit entries per day or list (0 clears)
+    `*` `%`                mark all entries or those matching a Vim regex
+    `m` `u` `U`            mark the entry, remove the mark, remove all marks
+    `B`                    act on all marked entries: `t` state, `+` `-` tag,
+                           `s` schedule, `d` deadline, `$` archive, `r` refile
+                           `S` scatter, `f` custom function, `p` keep marks
+    `<S-Right>` `<S-Left>` move the date of the entry a day later, earlier
+                           (also `]d` `[d`; a count gives the days)
+    `r`                    reload
+    `<CR>` `<Tab>`         go to the entry (same window / other window)
+    `K`                    preview the entry
+    `q`                    quit
+
+Attachments: `<Leader>oxa` opens the attach menu for the entry: `a` attach a
+file (`c` copy, `m` move, `l` link, `y` symlink), `b` a buffer's file, `n`
+new, `o`/`O` open, `f`/`F` open the directory, `d`/`D` delete, `z` sync the
+ATTACH tag, `s`/`S` set or forget the directory (`DIR`). Files go to the
+`DIR` of the entry, or `data/<id[1-2]>/<rest of id>` beside the org file.
+`[[attachment:name]]` links to one. Options: `org_attach_id_dir`,
+`org_attach_method`, `org_attach_auto_tag`, `org_attach_use_inheritance`.
+
+Diary-style entries: a line `%%(org-anniversary 1956 5 14) Arthur is %d` is
+listed in the agenda on the days the expression holds; `<%%(diary-float t 4
+2)>` works as a timestamp, also after SCHEDULED: or DEADLINE:. Functions:
+org-anniversary, org-date, org-block, org-cyclic, org-float, org-class and
+the diary- forms (date order: `org_diary_date_style`). Use `and`, `or`, `not`
+and `diary-remind` to combine dates and add reminders. To include local
+diaries set `org_agenda_include_diary = true` and specify a path or list
+in `org_diary_file` (default `~/diary`). A leading time like 09:30 places
+the entry in the day's schedule. Use Enter or Tab to visit its source.
+
+Links: `mailto:`, `doi:`, `news:` open with the system; `shell:` runs a
+command after asking; `help:` and `man:` open help and manual pages; `info:`
+runs the info program.
+
+Group tags: `#+TAGS: [ GTD : Control Persp ]` makes a search for `GTD` also
+find `Control` and `Persp` (`{ ... }` likewise; a member `{P@.+}` is a
+pattern). `org_group_tags = false` switches it off.
+
+Line prefix: `org_agenda_prefix_format` (under `orgmode = { ... }`) sets what
+stands in front of an entry, as in Emacs: `{ agenda = ' %i %-12:c%?-12t% s',
+todo = ' %i %-12:c' }`. `%c` category, `%t` time, `%s` kind of date, `%e`
+effort, `%l` level, `%T` last tag, `%b` headings above.
+
+Stuck projects: `#` in the agenda menu lists the projects in which nothing
+says what to do next. `org_stuck_projects` (under `orgmode = { ... }`) is
+`{ search, keywords, tags, pattern }` as in Emacs; the default is
+`{ '+LEVEL=2/-DONE', { 'TODO', 'NEXT', 'NEXTACTION' }, {}, '' }`.
+
+Log mode (`vl`) adds to each day the entries closed on it and every clock
+that started on it, with the time spent.
+
+Sticky agendas: with `org_agenda_sticky`, a command opened again from the
+menu comes back with the dates, span, filter, log mode and marks it was
+left with; its entries are read again. `require('orgmode').agenda:forget()`
+drops the kept views. Each agenda window has separate filters and marks.
+
+The filename extension selects the export format. Use `.org` for a
+fixed-width snapshot, `.ics` for visible events and tasks, `.html` for
+a web page, `.pdf` for Typst output or `.ps` for Typst plus pdftops.
+Set `org_agenda_exporter_settings` by extension. To export a custom view
+from Lua, use `require('orgmode').agenda:write_commands({ n = 'n.html' })`.
+
+Inactive timestamps (`v[`): entries are listed on the days of their inactive
+timestamps too, marked with `[`; `org_agenda_include_inactive_timestamps`.
+
+Blocked tasks: with `org_enforce_todo_dependencies` (open children, earlier
+siblings under an ORDERED parent) or `org_enforce_todo_checkbox_dependencies`
+(an unticked checkbox in the entry) a task that cannot be closed is dimmed;
+`org_agenda_dim_blocked_tasks = 'invisible'` leaves it out, `false` shows it
+as usual. The property NOBLOCKING exempts an entry.
+
+Dependencies by property (org-depend), acting when an entry is closed:
+`:TRIGGER: chain-siblings(NEXT)`, `chain-siblings-scheduled` or
+`some-id(TODO)`; `:BLOCKER: previous-sibling` or a list of IDs.
+`org_depend = false` switches them off.
+
+A file can set its own priorities (`#+PRIORITIES: A E C`) and take
+keywords from another file (`#+SETUPFILE: common.org`).
+
+Archive location: `FILE::HEADING` from the ARCHIVE property, the first
+`#+ARCHIVE:` line or `org_archive_location`. An empty FILE is the file
+itself. `datetree/` as HEADING files into a date tree.
+`org_archive_reversed_order` puts new archives first.
+`org_archive_mark_done` accepts true or a done keyword. The original
+keyword remains in ARCHIVE_TODO.
+
+Refile destinations default to agenda files. To filter open headings use >
+    org_refile_targets = {
+      { file = 'agenda', maxlevel = 2 },
+      { file = 'current', tag = 'project' },
+      { files = { '~/work.org' }, level = 2, todo = 'TODO', regexp = '^Inbox' },
+    },
+    org_refile_use_cache = true,
+<Each rule adds matching headings. The cache follows file edits and rule
+changes. The file root is also available.
+
+In the agenda `<Leader>oxk` deletes the entry of the line from its file,
+after asking. `<M-Up>` / `<M-Down>` (`<Leader>oK` / `<Leader>oJ`) move the
+line within its day, in the view only.
+
+Marked entries (`m`, `B`) are handled in the order they were marked. The
+value an action needs is asked once. `t` takes a keyword (`<Tab>` completes,
+a unique beginning is enough, empty removes the keyword). Afterwards a
+message says how many entries were changed and which could not be done, and
+marks clear unless `org_agenda_persistent_marks` is enabled. Register
+functions by name in `org_agenda_bulk_custom_functions`. In the agenda `m` and `u` do not set a Vim mark or
+undo; `org_agenda_bulk_mark`, `org_agenda_bulk_unmark`,
+`org_agenda_bulk_unmark_all` and `org_agenda_bulk_action` change the keys.
+
+Properties and tags ~                                    *org-keys-properties*
+`<Leader>oxp` asks for a property name and value; `<Tab>` offers the names
+used in the file and, for the value, the values of `NAME_ALL` when that is
+set (on the entry, above it, or as `#+PROPERTY: NAME_ALL a b "c d"`), else
+the values in use. `<Leader>oxP` deletes a property. Tags named on `#+TAGS:`
+lines are offered wherever a tag is asked for.
+
+Timers ~                                                         *org-timer*
+    `<Leader>ox0`    start the relative timer (with a count: set its offset)
+                    in visual mode shift the selected timer strings
+    `<Leader>ox.`    write its value at the cursor: `0:12:34`
+    `<Leader>ox-`    start a list item with it: `- 0:12:34 :: `
+    `<Leader>ox,`    pause, or go on
+    `<Leader>ox_`    stop
+    `<Leader>ox;`    countdown: the Effort of the entry, else a time asked for
+A countdown that is over says so in a message. The status line shows a
+running timer as `<0:12:34>`.
+
+Clocking ~                                                        *org-clocking*
+
+    `<Leader>oxi` `<Leader>oxo`   clock in, clock out
+    `<Leader>oxx`               clock in to the entry clocked last
+    `<Leader>oxI` `<Leader>oxJ`   choose a recently clocked entry: clock in, go to
+    `<Leader>oxz`               go through the clocks left running
+    Options: `org_clock_history_length`, `org_clock_continuously`,
+    `org_clock_out_remove_zero_time_clocks`, `org_clock_idle_time` (minutes
+    without a key after which the time away is asked about).
+    `org_clock_persist = true` remembers recent files for clock recovery
+    and history across sessions, including files outside the agenda.
+
+Clock tables and dynamic blocks ~                            *org-clocktable*
+A dynamic block is written by the editor from its first line: >
+    #+BEGIN: clocktable :scope file :maxlevel 2 :block thisweek
+    #+END:
+<    `<Leader>oxr`    clock table: a new one for the entry (for the file when
+                     before the first heading), or update the one at the cursor
+    `<Leader>oxu`    write the block at the cursor again (also `<C-Space>` on
+                     its first line)
+    `<Leader>oxU`    write every block of the file again
+Parameters of a clock table, as in Emacs:
+    `:scope`      `file` (default), `subtree`, `tree`, `tree2`, `agenda`, or a
+                  list of files `("a.org" "b.org")`
+    `:maxlevel`   deepest heading level listed (default 2)
+    `:block`      `today` `yesterday` `thisweek` `lastweek` `thismonth`
+                  `lastmonth` `thisyear` `lastyear` `thisq` `lastq` `untilnow`,
+                  shifted as `thisweek-1`, or `2030-03-04` `2030-W10` `2030-03`
+                  `2030-Q1` `2030`
+    `:tstart` `:tend`   `"<2030-03-04 Mon>"`, `"<-2d>"`, `"<today>"`, `"<now>"`
+    `:step`       `day` `week` `semimonth` `month` `quarter` `year`: one table
+                  each; `:stepskip0 t` leaves out the empty ones
+    `:match`      a tags/TODO match; only matching entries are counted
+    `:link t` `:indent nil` `:level t` `:compact t` `:emphasize t`
+    `:tags t` `:timestamp t` `:properties ("Effort")` `:inherit-props t`
+    `:narrow 30!` (cut titles) `:narrow 30` `:tcolumns 2` `:formula %`
+    `:formula "$3=$2*2"` `:header "text"` `:wstart 0` `:mstart 15`
+    `:fileskip0 t` `:hidefiles t` `:filetitle t` (several files)
+    `:scope file-with-archives` or `:scope agenda-with-archives`
+    `:lang de` for German labels, `:sort (1 . ?a)` for alphabetical order
+    `:formatter NAME` for a registered Lua formatter
+Set `org_clock_report_include_clocking_task` to count running clocks.
+A `#+TBLFM:` line in the block is kept and worked out again.
+
+Evaluating source blocks ~                                       *org-babel*
+`<Leader>obe` evaluates the block, `#+CALL:` line or inline code at the
+cursor and writes the result below it (`#+RESULTS:`). You are asked first;
+`org_confirm_babel_evaluate = false` turns the question off.
+    `<Leader>oba`                   evaluate in the background
+    `<Leader>obc`                   cancel this buffer's background jobs
+    `<Leader>obb` / `<Leader>obs`   every block of the file / of the entry
+    `<Leader>obk` / `<Leader>obK`   delete the result / every result
+    `<Leader>obn` / `<Leader>obp`   next / previous block
+    `<Leader>obg` / `<Leader>obr`   go to a named block / to the result
+    `<Leader>obv`                   show the block as it would run
+Languages: sh bash zsh fish, python, ruby, perl, js, lua, C, C++, awk, sed,
+sqlite, emacs-lisp, dot, org, php, go; more through `org_babel_languages`.
+Header arguments: `:results` (output value table list scalar verbatim file
+raw drawer code org html latex pp replace append prepend silent), `:var`,
+`:dir`, `:file`, `:file-ext`, `:output-dir`, `:file-desc`, `:wrap`,
+`:colnames`, `:rownames`, `:hlines`, `:noweb`, `:noweb-ref`, `:post`,
+`:cache`, `:eval`, `:prologue`, `:epilogue`, `:stdin`, `:cmdline`. They are
+read from the block, `#+HEADER:` lines, `:header-args:` properties and
+`#+PROPERTY: header-args` lines.
+`:var x=name` takes a named table, list or block; `name[0,1]` a part of it;
+`name(arg=1)` evaluates a block; `file.org:name` looks in another file.
+`:session name` keeps one process for the blocks of that name (shells,
+Python, Ruby, JavaScript, Lua globals, Perl package variables and SQLite
+connections). `<Leader>obx` ends the sessions. Other languages run alone.
+`:async yes` runs in the background. Edits to the source, headers or result
+discard a pending reply. A batch runs in order and discards pending replies
+if the buffer changes. Cancelling an active session block ends its session.
+`:dir /ssh:me@lab:/srv/work` or `:dir me@lab:/srv/work` runs an interpreter
+over noninteractive SSH. `:mkdirp yes` creates the directory. Remote sessions
+support shells and SQLite. Remote file results and C/C++ are unsupported.
+Options under `orgmode = { ... }`: `org_confirm_babel_evaluate`,
+`org_babel_timeout`, `org_babel_python_command`, `org_babel_library`,
+`org_babel_languages`.
+
+Exporting ~                                                     *org-export*
+`:OrgplusIcalImport file.ics [target.org]` adds events and tasks. The target
+defaults to the current Org file. Existing IDs prevent duplicates. VTODO
+start, due and completion become SCHEDULED, DEADLINE and CLOSED. Export
+open and finished tasks with `org_icalendar_include_todo = 'all'`.
+
+Series keep their ICAL_UID and ICAL_RRULE. The rule takes precedence over
+a timestamp repeater. ICAL_EXDATE excludes dates and ICAL_RDATE adds them.
+A moved occurrence has its own ID and ICAL_RECURRENCE_ID. Import exceptions
+with or after their master. The agenda handles common daily through yearly
+rules, including count and end bounds. Advanced selectors such as BYSETPOS
+are preserved for export but are outside agenda support.
+
+iCalendar: `<Leader>oe` `i`, then `f` this file, `a` every agenda file, `c`
+all agenda files as one calendar (`org_icalendar_combined_agenda_file`,
+`~/org.ics`). Settings as in Emacs, named `org_icalendar_...`:
+`include_todo`, `use_deadline`, `use_scheduled`, `with_timestamps`,
+`include_body`, `categories`, `alarm_time`, `exclude_tags`, `timezone`.
+
+`<Leader>oe` opens the export menu. `h` then `n` writes an HTML page with
+the built-in exporter, `m` then `n` a Markdown file, `l` then `n` a LaTeX
+file, `t` then `n` a plain text file (`l` with Latin-1, `u` with UTF-8
+characters; `org_ascii_charset` sets what `n` writes), `p` then `n` a PDF (LaTeX file, then
+latexmk or the compiler of `#+LATEX_COMPILER:`), `y` then `n` a Typst file
+and `y` then `p` a PDF made by the `typst` program.
+Use `o` for ODT (requires zip), `O` for Org (.export.org), `x` for Texinfo
+(.texi) or `M` for a man page (.man). `v` toggles export of visible lines.
+In Visual mode `<Leader>oe` exports the selection. In Normal mode
+`s` switches between the whole file and the entry at the cursor, `b`
+between a whole page and the body only.
+`org_export_filters` takes before_parsing, options, parse_tree and
+final_output callbacks, each a function or list. Callbacks receive the
+value, backend and export context. Return a replacement or edit a table
+in place. ODT final output is binary.
+
+`<Leader>oxB` selects a Beamer environment. Add block types to
+`org_beamer_environments_extra` by name with opening and closing templates.
+`l` then `B` writes a Beamer presentation and `p` then `B` its PDF: entries
+at the frame level (`#+OPTIONS: H:n`, else 1) are frames, those above it
+sections, those below it blocks. The properties BEAMER_env, BEAMER_opt,
+BEAMER_act, BEAMER_col, BEAMER_subtitle and BEAMER_ref, the `#+BEAMER_THEME:`
+lines, `#+BEAMER:`, `#+ATTR_BEAMER:` and `@@beamer:...@@` work as in Emacs.
+
+Citations: `#+BIBLIOGRAPHY: refs.bib`, `[cite:@key]` with the styles t, a,
+na, n and the variants b, c, bc, `#+PRINT_BIBLIOGRAPHY:` and
+`#+CITE_EXPORT: basic STYLE STYLE` are exported as Emacs's basic processor
+does. In LaTeX `#+CITE_EXPORT: natbib` or `biblatex` writes \citep{key} or
+\autocite{key} and loads the package. `<Leader>ox@` inserts a citation; `<Leader>oo` on one goes to its
+entry. `org_cite_global_bibliography` names files for every document.
+Bibliographies can be BibTeX files or CSL JSON arrays. For CSL formatting
+use `#+CITE_EXPORT: csl` with an optional local .csl style path. This
+processor requires Pandoc with --citeproc support.
+
+Typst export                                                      *org-typst*
+Headings, lists, tables, figures with captions, footnotes, links and
+references, code, quotes and the table of contents become Typst markup.
+`#+TYPST_HEADER:` lines go before the text, `#+TYPST:` lines,
+`#+begin_export typst` blocks and `@@typst:...@@` are written as they are,
+`#+ATTR_TYPST: :width 60%` sets arguments of a picture, table, figure or
+quote. `[cite:@key]` becomes `#cite(<key>)` and the bibliography
+`#bibliography("refs.bib")` (`#+PRINT_BIBLIOGRAPHY: :style apa`).
+Math between `$...$` is Typst math, passed on as it is. For LaTeX math set
+`org_typst_math = 'latex'` under `orgmode = { ... }` (every file) or
+`#+TYPST_MATH: latex` (one file); it is rendered by the Typst package mitex,
+which Typst downloads on first use. The document names `org-title`,
+`org-subtitle`, `org-author`, `org-email` and `org-date` for a template:
+`#+TYPST_HEADER: #show: article.with(title: org-title)`. `org_typst_header`
+writes lines into every document; `org_typst_command` names the program.
+A `typst` source block with `:file figure.svg` is compiled into that file.
+`y` then `s` or `S` in the export menu writes slides: a page for each entry
+at the frame level (`#+OPTIONS: H:2`), blocks for the entries below it.
+
+`P` in the export menu publishes: `f` this file, `p` its project, `x` a
+chosen project, `a` all (`F`, `R`, `A`: every file again). Projects are set
+in `org_publish_project_alist`, by name: `{ base_directory,
+publishing_directory, recursive, exclude, include, base_extension,
+publishing_function, auto_sitemap, sitemap_title, sitemap_style, options }`
+or `{ components = { names } }`. Also `:OrgplusPublish[!] [name]`.
+
+Publishing functions include html, md, latex, beamer, ascii, typst,
+typst-slides, org, odt, texinfo, man, pdf (LaTeX) and attachment.
+A publishing_directory like user@host:/srv/site uses rsync over SSH.
+Set makeindex to true for a generated index of #+INDEX terms. Use
+sitemap_sort_files (alphabetically, chronologically, anti-chronologically,
+path), sitemap_sort_folders (first or last) and sitemap_format_entry
+(path, title, project) to customize the sitemap. preparation_function and
+completion_function each receive the project. Force publishing to refresh
+a missing remote file or after changing project settings.
+
+Understood: `#+TITLE:` `#+AUTHOR:` `#+DATE:` `#+LANGUAGE:` `#+HTML_HEAD:`
+`#+EXPORT_FILE_NAME:` `#+SELECT_TAGS:` `#+EXCLUDE_TAGS:`; `#+OPTIONS:` with
+toc num H todo tags pri ^ - * e f d p c < | : \n stat tasks arch title
+author date email timestamp broken-links; `#+MACRO:` and `{{{name(args)}}}`;
+`#+INCLUDE:`; `#+TOC:`; `#+CAPTION:`, `#+NAME:`, `#+ATTR_HTML:`,
+`#+ATTR_LATEX:`; `#+LATEX_CLASS:` (article, report, book),
+`#+LATEX_CLASS_OPTIONS:`, `#+LATEX_HEADER:`, `#+LATEX_COMPILER:`; the tags
+`noexport` and `export`; the `EXPORT_` properties of an entry; `:exports`
+of source blocks.
+Native export uses stored results by default. For trusted files only,
+`org_export_use_babel = true` or `evaluate = true` in to_string() evaluates
+result-producing source blocks, calls and inline prose in the export copy.
+`:eval never-export` and `no-export` keep existing results. `query-export`
+always asks. Code can change files and session state. Selections, visible-only
+exports and included files keep stored results. Publishing requires a
+separate `evaluate = true` on the project.
+A link that points nowhere is written in italics and reported.
+From Lua: >lua
+    require('orgmode.export').to_string('html', lines, { body_only = true })
+    require('orgmode.export').to_string('md', lines)
+    require('orgmode.export').to_string('latex', lines)
+    require('orgmode.export').to_string('ascii', lines)
+<
+
+Habits ~                                                         *org-habit*
+A TODO entry with a repeating SCHEDULED date and `:STYLE: habit`. The agenda
+lists it on today only, last, with a graph from window column 40: the last
+21 days and the next 7, `*` done, `!` today. Blue: too early; green: do it;
+yellow: last day; red: overdue. `vh` in the agenda hides and shows habits.
+Options under `orgmode = { ... }`: `org_habit_show_habits`,
+`org_habit_show_habits_only_for_today`, `org_habit_show_all_today`,
+`org_habit_graph_column`, `org_habit_preceding_days`,
+`org_habit_following_days`, `org_habit_completed_glyph`,
+`org_habit_today_glyph`, `org_habit_show_done_always_green`.
+Highlight groups: `@org.habit.clear`, `.ready`, `.alert`, `.overdue`, each
+also with `_future`.
+
+Column view ~                                                  *org-columns*
+A format names the columns: a property, with an optional width, title and
+summary type. It comes from a `:COLUMNS:` property of the entry or one above
+it, from a `#+COLUMNS:` line, or is `%25ITEM %TODO %3PRIORITY %TAGS`. >
+    #+COLUMNS: %25ITEM %TODO %Effort(Est){:} %Cost{+;%.2f} %Done{X/}
+<    `<Leader>oxc`    column view of the entry at the cursor, in a window below
+    `<Leader>oxC`    column view of the whole file
+    `<Leader>oxv`    insert the view as a table (a `columnview` block)
+In the view: `<CR>` goes to the entry, `e` edits the value at the cursor,
+`n` / `p` take the next / previous allowed value (`NAME_ALL`), `r` reads the
+file again, `q` closes. In both file and agenda columns, `f` changes the
+window format. Use `{@min}`, `{@max}` or `{@mean}` for age summaries.
+Summary types: `{+}` sum, `{$}` sum with two decimals, `{min}` `{max}` `{mean}`,
+`{:}` `{:min}` `{:max}` `{:mean}` for times, `{X}` `{X/}` `{X%}` for checkboxes,
+`{est+}` for estimates; `{+;%.1f}` adds a number format. An entry with
+children shows the summary of their values, and, as in Emacs, the summary is
+written into its drawer when the entry has the property.
+Block parameters: `:id` (`local`, `global`, an ID, `"file:path"`), `:format`,
+`:maxlevel`, `:match`, `:exclude-tags ("a")`, `:skip-empty-rows t`,
+`:hlines t` or a level, `:vlines t`, `:indent t`, `:link t`.
+
+Radio targets ~                                                  *org-radio*
+`<<<words>>>` makes every occurrence of the words in the file a link to
+that place: shown as a link, followed with `<Leader>oo`, exported as a link.
+
+Link abbreviations ~                                       *org-link-abbrev*
+A `#+LINK:` line gives a short word for the start of a link: >
+    #+LINK: gh https://github.com/
+    #+LINK: wp https://en.wikipedia.org/wiki/%s
+<`[[gh:neovim/neovim]]` then opens https://github.com/neovim/neovim. `%s` is
+where the rest of the link goes, `%h` the same encoded for a URL; without
+either it is added at the end. For every file: >
+    orgmode = { org_link_abbrev_alist = { gh = 'https://github.com/' } }
+<Link completion offers the names. Register named functions such as
+`org_link_abbrev_functions = { upper = string.upper }` to use `%(upper)`
+in place of `%s`.
+
+Use `<Leader>oxa` then `u` to attach an HTTP(S) URL with curl (32 MiB,
+20 seconds, no overwrite). Automatic remote images are off by default.
+For trusted files, `org_display_remote_inline_images = true` allows
+`<Leader>oxV` to fetch up to 12 different URLs (8 MiB each).
+
+Capture templates ~                                    *org-capture-additions*
+Added to the placeholders of |orgmode.txt|:
+    `%i`     the text selected when the capture key was pressed; what is
+             before `%i` on its line goes before every line of that text
+    `%c`     what was last yanked or deleted
+    `%l`     a link to the place the capture began at (as `%a`)
+    `%\1`    what was typed at the first `%^{...}` prompt, `%\2` the second
+Options in `properties` of a template: >
+    properties = { immediate_finish = true, jump_to_captured = true }
+<`immediate_finish` files the entry without showing the capture window;
+`jump_to_captured` goes to the entry in its file afterwards.
+`clock_in` clocks the new entry from the moment the capture opens (the clock
+line is written when the entry is filed, and a clock running elsewhere is
+stopped); `clock_keep` leaves that clock running; `clock_resume` restarts
+the interrupted clock afterwards. `time_prompt` asks for the date the
+capture is about; `kill_buffer` closes the target's buffer again when the
+capture opened it.
+    `%A`     as `%a`, after asking for the description of the link
+Templates offered only in some places: >
+    org_capture_templates_contexts = {
+      b = { { in_file = '\\.bib$' }, { in_mode = 'tex' } },
+    }
+<Conditions: `in_file`, `not_in_file`, `in_buffer`, `not_in_buffer`,
+`in_mode`, `not_in_mode` (Vim patterns), `when` (a function). Any one rule
+of a template is enough. All conditions of a rule must hold. The first
+matching rule can name another template to open on that menu key, e.g.
+`{ in_mode = 'tex', template = 'bj' }`.
+
+Tag menu ~                                                     *org-tag-menu*
+When tags are declared with keys, `<Leader>ot` opens a menu: >
+    #+TAGS: @work(w) @home(h) { laptop(l) phone(p) } urgent
+<
+A key turns its tag on or off. Tags between braces exclude each other. A tag
+without a key gets its first letter or the next free digit.
+    `<CR>` `q`       accept
+    `<Space>`        remove all tags
+    `<Tab>`          another tag, typed by name
+    `<Esc>`          cancel
+
+Changing keys: pass `orgmode = { mappings = { ... } }` to setup, see
+|orgmode-configuration-mappings|. A mapping takes one key, a list of keys, or `false`.
+
+==============================================================================
+2. Commands                                                     *org-commands*
+
+The keys are the main way; these commands do the same and can be used in
+scripts or mappings of your own.
+
+:Org agenda [type]                                                      *:Org*
+:Org capture [template]
+    The agenda menu and capture, or directly one of their entries.
+    Run `:Org help` for the other `:Org` subcommands.
+
+:OrgplusGcalPush [dry|force]                                *:OrgplusGcalPush*
+    Create or update the Google Calendar event of the entry at the cursor.
+    A repeater (`+1w`, `++1m`, …) makes it a repeating event.
+    `dry` shows what would be sent. `force` overwrites the event even if it
+    was changed on Google since the last push.
+    Fetch and push share LOCATION, TRANSPARENCY, REMINDERS, COLOR_ID and
+    ATTENDEES. Use `10 email=60` for a popup and email, `none` for no
+    reminders or `default` for calendar defaults. A colour is 1 to 11 or
+    `default`. Editing guest addresses replaces the list. Use `none` to
+    clear it. Leave GCAL_ATTENDEES_HASH alone to preserve guest responses.
+
+:OrgplusGcalFetch [dry|full]                               *:OrgplusGcalFetch*
+    Bring events from Google into the org files, for the calendars named in
+    `gcal = { files = { ['calendar id'] = 'file.org' } }` of the setup call.
+    New events go to the end of the file. Google supplies the title, time
+    and shared properties when an event changes. Deleted events are removed
+    only for Google-managed entries without children. `dry` previews changes
+    without writing. `full` refreshes the window even with a sync token.
+
+:OrgplusGcalDelete [force]                                *:OrgplusGcalDelete*
+    Delete the event and remove its ids from the entry.
+
+:OrgplusGcalLogin                                          *:OrgplusGcalLogin*
+    One-time browser login. When the credentials file is a service-account
+    key there is no login; the command checks that the key works.
+
+:OrgplusConflicts                                          *:OrgplusConflicts*
+    List Syncthing conflict copies of org files.
+
+==============================================================================
+3. Setup                                                           *org-setup*
+
+Use Neovim 0.13 or newer. Disable any other installation of nvim-orgmode
+before starting Neovim. Run `:checkhealth orgplus` to diagnose setup,
+parser conflicts, time zone data and optional dependencies.
+
+Once the plugin is on 'runtimepath', call setup once. All options are
+optional. The default workflow uses TODO and DONE, horizontal splits and
+capture templates for tasks (t), notes (n) and events (e).
+>lua
+    require('orgplus').setup()
+<
+To keep the previous workflow, add `preset = 'extended'` to your existing
+setup and restart Neovim. This restores the longer TODO sequence, LOGBOOK
+state changes, rescheduling notes, dependency checks, agenda filtering and
+sorting, vertical splits and travel templates. It enables gcal, holidays,
+disk, headline_colors, bullets and linebreak. Explicit options win.
+>lua
+    require('orgplus').setup({
+      preset = 'extended',
+      org_dir = '~/notes',
+      agenda_files = { 'personal.org', 'work.org' },
+      gcal = false,
+    })
+<
+    preset             'default' or 'extended'
+    parser             see |orgplus-parser| for offline installation
+    zoneinfo_dir       zone database (default TZDIR or /usr/share/zoneinfo)
+    org_dir            directory holding the org files (default ~/org)
+    agenda_files       files or patterns relative to org_dir, or absolute
+                       paths. Defaults to all *.org here. Use {} for none.
+    notes_file         capture target, by default the first agenda file
+                       or refile.org for a pattern, empty or omitted list
+    orgmode            org options overriding the built-in settings, e.g.
+                       `{ org_tags_column = -90 }`; see |orgmode-configuration|
+    calendar_id        Google calendar of captured and pushed entries; for
+                       your main calendar this is your Google address
+    gcal               false by default. Use true or a table with
+                       `credentials_file` and `token_file`.
+                       For fetching: `files` (calendar id to org file),
+                       `fetch_days_back` (30), `fetch_days_ahead` (90),
+                       `remove_cancelled` (true), `recurring` ('nested'),
+                       `incremental` (false), `sync_directory`. See |org-gcal|.
+    holidays           false, true or `{ categories, extra, zone }`
+    disk               false, true or `{ interval, notify, ... }` |org-disk|
+    zones              zones offered first when capturing
+    capture_calendar   pick the start date of a captured event in the
+                       calendar window (default true)
+    annotate           local time beside zoned timestamps (default true)
+    headline_colors    a colour per headline level (default false)
+    highlights         highlight groups to set, kept across colourschemes
+    bullets            a bullet in place of the stars of a heading
+                       (default false)
+    linebreak          wrap long lines between words, continuation
+                       indented (default false)
+
+Existing global shortcuts are preserved. To change the prefix or disable
+all mappings, including markup text objects and date abbreviations, use
+`orgmode = { mappings = { prefix = '<Leader>x' } }` or
+`orgmode = { mappings = { disable_all = true } }`.
+
+Options that go inside `orgmode = { ... }`:
+    org_agenda_show_subtree_on_jump   open all folds of an entry reached
+                                      from the agenda (default true)
+    org_agenda_start_with_log_mode    open the agenda in log mode
+                                      (default false)
+    org_agenda_log_mode_items         what log mode lists; default
+                                      `{ 'closed', 'clock' }`; add `'state'`
+                                      for every logged state change
+    org_tag_alist                     tags with menu keys for files
+                                      without `#+TAGS:`, written as on such
+                                      a line: `{ '@work(w) { a(a) b(b) }' }`
+    org_use_fast_tag_selection        the tag menu: `'auto'` (default; when
+                                      a declared tag has a key), true, false
+
+The built-in org settings (TODO keywords, logging, agenda order, capture
+templates) are in `lua/orgmode/config/preset.lua`.
+
+Org Tree-sitter parser ~                                    *orgplus-parser*
+    Setup reuses an installed parser or builds tree-sitter-org 2.1.0
+    from a pinned Git commit. Initial build needs Git, a C11 compiler
+    and GitHub access. The library lives under stdpath('data') in
+    orgplus/parser/<commit>/org.so. The checkout can be read-only.
+
+    Choose one parser option for offline use.
+>lua
+    -- Prebuilt parser
+    require('orgplus').setup({ parser = { path = '~/parsers/org.so' } })
+    -- Local Git repository containing the pinned commit
+    require('orgplus').setup({ parser = { source = '~/src/tree-sitter-org' } })
+    -- Require an installed parser
+    require('orgplus').setup({ parser = { auto_install = false } })
+<
+    To rebuild, use `:lua require('orgplus').install_parser()` even before
+    setup. With a local Git repository, pass the source table above to
+    install_parser(). Restart Neovim if a parser was already loaded.
+
+Updating an installed package ~                                   *org-update*
+    1. `:packupdate nvim_org`   fetches and lists the new commits
+    2. `:write` in that buffer  applies them (closing it cancels)
+    3. restart Neovim           a running session keeps the old code
+A security key that needs a touch blinks during step 1, without a message.
+
+==============================================================================
+4. Time zones                                                  *org-timezones*
+
+An entry states its zone in a property; its times are written as the clock
+reads there: >
+    * Dinner
+      SCHEDULED: <2030-03-07 Thu 20:00-22:00>
+      :PROPERTIES:
+      :TIMEZONE: Europe/Paris
+      :END:
+<
+The agenda shows it in this machine's zone, on the local day it falls on, and
+the buffer shows the local time beside the timestamp. `:TIMEZONE_END:` gives
+the zone of the end time (flights). Repeating entries are converted occurrence
+by occurrence.
+
+The extended preset's templates `t` (single time), `T` (time range) and `F`
+(flight) ask for the title and zone, then open the calendar for the date.
+
+==============================================================================
+5. Google Calendar                                                  *org-gcal*
+
+Set `gcal = true` or supply a gcal options table to enable commands and keys.
+An entry uses its `:calendar-id:` or the `calendar_id` given to setup.
+After a push it carries `:entry-id:` and `:ETag:` for later updates.
+See |org-keys-gcal|, |:OrgplusGcalPush| and |:OrgplusGcalFetch|.
+
+By default, fetch writes one child per occurrence under a series heading.
+Set `gcal.recurring = 'series'` to fetch the master rule, moved children
+and cancelled slots. Existing expanded series are skipped in this mode.
+A detached instance needs its own Google entry ID for a push.
+
+Set `gcal.incremental = true` to fetch changes since the last saved fetch.
+The window refreshes once per UTC day and when a token expires. Tokens
+live in `orgplus/gcal` under Neovim's state directory. Unsaved calendar
+changes, skipped events or write errors prevent token advancement.
+
+==============================================================================
+6. Files changed on disk                                            *org-disk*
+
+Set `disk = true` or supply a disk options table to reload changed files
+when the buffer has no unsaved edits. This also enables `<Leader>oC` to list
+Syncthing conflict copies. Even with monitoring off, a push to Google is
+refused when the buffer no longer matches the file.
+
+Encrypted entries, feeds, org-protocol ~                          *org-crypt*
+                                                     *org-feed* *org-protocol*
+    `<Leader>oxE`           encrypt the text of the entry with GnuPG
+    `<Leader>oxD`           decrypt it
+    `<Leader>oxg`           fetch the feeds of `org_feed_alist`
+    `<Leader>oxG`           go to the heading of a feed
+
+`org_crypt_key` is the key ('' asks for a passphrase; an entry's CRYPTKEY
+property names another), `org_crypt_use_before_save = true` encrypts every
+entry tagged `crypt` (`org_crypt_tag_matcher`) when the file is written.
+Decrypting switches the swap and undo file of the buffer off.
+
+`org_feed_alist = { name = { url, file, headline, template?, filter? } }`.
+New items become entries below the heading; a FEEDSTATUS drawer remembers
+what was added.
+
+`:OrgplusProtocol {link}` acts on `org-protocol://store-link?url=&title=`,
+`org-protocol://capture?template=&url=&title=&body=` (`%a`, `%:link`,
+`%:description`, `%i` in the template) and
+`org-protocol://open-source?url=` (`org_protocol_project_alist`).
+
+==============================================================================
+License and credits                                         *orgplus-license*
+
+Copyright (C) 2026 orgplus contributors.
+
+You may redistribute and modify orgplus under the GNU General Public License,
+version 3 or any later version published by the Free Software Foundation.
+The software comes without warranty. See LICENSE in the plugin directory.
+
+The original nvim-orgmode code retains its MIT license in LICENSE-nvim-orgmode.
+See THIRD_PARTY_NOTICES.md for GNU Emacs sources, credits and modifications.
+
+ vim:tw=78:ts=8:ft=help:norl:
+

@@ -1,0 +1,19 @@
+#+TITLE: Five
+#+OPTIONS: toc:nil broken-links:mark tasks:todo \n:t |:t prop:nil
+#+FILETAGS: :ft:
+
+Line one
+line two with [[nowhere]] link.
+
+* Keep A
+** Sub of A                                                          :export:
+   selected text
+*** Deeper
+    deeper text
+** Other of A
+   not selected
+* TODO Task open                                                     :export:
+* DONE Task done                                                     :export:
+* COMMENT Hidden                                                     :export:
+* Outside
+  outside text

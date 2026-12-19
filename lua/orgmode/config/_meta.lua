@@ -1,0 +1,450 @@
+---@meta
+---@alias OrgAgendaSpan 'day' | 'week' | 'month' | 'year' | number
+---@alias OrgMappingValue string | string[]
+
+---@class OrgAgendaCustomCommandTypeInterface
+---@field type? 'agenda' | 'todo' | 'tags' | 'tags_todo'
+---@field org_agenda_overriding_header? string
+---@field org_agenda_max_entries? integer
+---@field org_agenda_files? string[]
+---@field org_agenda_tag_filter_preset? string
+---@field org_agenda_category_filter_preset? string
+---@field org_agenda_sorting_strategy? OrgAgendaSortingStrategy[]
+---@field org_agenda_remove_tags? boolean
+
+---@class OrgAgendaCustomCommandAgenda:OrgAgendaCustomCommandTypeInterface
+---@field org_agenda_span? OrgAgendaSpan Default: 'week'
+---@field org_agenda_start_day? string Modifier from today, example '+1d'
+---@field org_agenda_start_on_weekday? number | false
+
+---@class OrgAgendaCustomCommandTags:OrgAgendaCustomCommandTypeInterface
+---@field match? string
+---@field org_agenda_todo_ignore_scheduled? OrgAgendaTodoIgnoreScheduledTypes
+---@field org_agenda_todo_ignore_deadlines? OrgAgendaTodoIgnoreDeadlinesTypes
+
+---@class OrgAgendaTimeGridOpts
+---@field type? ('daily' | 'weekly' | 'today' | 'require-timed' | 'remove-match')[]
+---@field times? number[]
+---@field time_separator? string
+---@field time_label? string
+
+---@alias OrgAgendaCustomCommandType (OrgAgendaCustomCommandAgenda | OrgAgendaCustomCommandTags)
+
+---@class OrgAgendaCustomCommand
+---@field description string Description in prompt
+---@field types? OrgAgendaCustomCommandType[]
+
+---@class OrgCustomExport
+---@field label string
+---@field action function(fun(cmd: string[], target: string, on_success: function, on_error: function))
+
+---@class OrgCalendarSettings
+---@field round_min_with_hours? boolean Should minutes be rounded to hour when changing hour. Default: true
+---@field min_small_step? number Step size for changing the minutes while cursor is on the second digit. Default: value of `org_time_stamp_rounding_minutes` = 5
+---@field min_big_step? number Step size for changing the minutes while cursor is on the first digit. Default: 15
+
+---@class OrgNotificationsConfig
+---@field enabled? boolean Enable notifications. Default: false
+---@field cron_enabled? boolean Enable cron notifications. Default: true
+---@field repeater_reminder_time? boolean | number | number[] Number of minutes before the repeater time to send the notifiaction. Default: false
+---@field deadline_warning_reminder_time? boolean | number | number[] Number of minutes before the deadline wrning time to send the notifiaction. Default: 0
+---@field reminder_time? boolean | number | number[] Number of minutes before the time to send the notifiaction. Default: 10
+---@field deadline_reminder? boolean Enable notifiactions for DEADLINE dates. Default: true
+---@field scheduled_reminder? boolean Enable notifiactions for DEADLINE dates. Default: true
+---@field notifier? fun(tasks: table[]) | nil Custom notifier function. Default: nil
+---@field cron_notifier? fun(tasks: table[]) | nil Custom notifier function. Default: nil
+
+---@class OrgMappingsGlobal
+---@field org_agenda? OrgMappingValue Mappings used to open agenda prompt. Default: '<prefix>a'
+---@field org_capture? OrgMappingValue Mappings used to open capture prompt. Default: '<prefix>c'
+
+---@class OrgHyperlinksConfig
+---@field sources OrgLinkType[]
+
+---@class OrgMappingsAgenda
+---@field org_agenda_later? OrgMappingValue Default: 'f'
+---@field org_agenda_earlier? OrgMappingValue Default: 'b'
+---@field org_agenda_goto_today? OrgMappingValue Default: '.'
+---@field org_agenda_day_view? OrgMappingValue Default: 'vd'
+---@field org_agenda_week_view? OrgMappingValue Default: 'vw'
+---@field org_agenda_month_view? OrgMappingValue Default: 'vm'
+---@field org_agenda_year_view? OrgMappingValue Default: 'vy'
+---@field org_agenda_quit? OrgMappingValue Default: 'q'
+---@field org_agenda_switch_to? OrgMappingValue Default: '<CR>'
+---@field org_agenda_goto? OrgMappingValue Default: '<TAB>'
+---@field org_agenda_goto_date? OrgMappingValue Default: 'J'
+---@field org_agenda_redo? OrgMappingValue Default: 'r'
+---@field org_agenda_todo? OrgMappingValue Default: 't'
+---@field org_agenda_clock_goto? OrgMappingValue Default: '<prefix>xj'
+---@field org_agenda_set_effort? OrgMappingValue Default: '<prefix>xe'
+---@field org_agenda_set_property? OrgMappingValue Default: '<prefix>xp'
+---@field org_agenda_delete_property? OrgMappingValue Default: '<prefix>xP'
+---@field org_agenda_clock_in? OrgMappingValue Default: 'I'
+---@field org_agenda_clock_out? OrgMappingValue Default: 'O'
+---@field org_agenda_clock_cancel? OrgMappingValue Default: 'X'
+---@field org_agenda_clockreport_mode? OrgMappingValue Default: 'R'
+---@field org_agenda_clock_check? OrgMappingValue Default: 'vc'
+---@field org_agenda_log_mode? OrgMappingValue Default: 'vl'
+---@field org_agenda_columns? OrgMappingValue Default: '<prefix>xc'
+---@field org_agenda_toggle_inactive_timestamps? OrgMappingValue Default: 'v['
+---@field org_agenda_follow_mode? OrgMappingValue Default: 'vf'
+---@field org_agenda_entry_text_mode? OrgMappingValue Default: 've'
+---@field org_agenda_write? OrgMappingValue Default: '<prefix>w'
+---@field org_agenda_show? OrgMappingValue Default: 'go'
+---@field org_agenda_toggle_habits? OrgMappingValue Default: 'vh'
+---@field org_agenda_bulk_mark_all? OrgMappingValue Default: '*'
+---@field org_agenda_bulk_mark_matching? OrgMappingValue Default: '%'
+---@field org_agenda_bulk_mark? OrgMappingValue Default: 'm'
+---@field org_agenda_bulk_unmark? OrgMappingValue Default: 'u'
+---@field org_agenda_bulk_unmark_all? OrgMappingValue Default: 'U'
+---@field org_agenda_bulk_action? OrgMappingValue Default: 'B'
+---@field org_agenda_date_later? OrgMappingValue Default: { '<S-Right>', ']d' }
+---@field org_agenda_date_earlier? OrgMappingValue Default: { '<S-Left>', '[d' }
+---@field org_agenda_priority? OrgMappingValue Default: '<prefix>,'
+---@field org_agenda_priority_up? OrgMappingValue Default: '+'
+---@field org_agenda_priority_down? OrgMappingValue Default: '-'
+---@field org_agenda_archive? OrgMappingValue Default: '<prefix>$'
+---@field org_agenda_kill? OrgMappingValue Default: '<prefix>xk'
+---@field org_agenda_drag_line_up? OrgMappingValue Default: { '<M-Up>', '<prefix>K' }
+---@field org_agenda_drag_line_down? OrgMappingValue Default: { '<M-Down>', '<prefix>J' }
+---@field org_agenda_toggle_archive_tag? OrgMappingValue Default: '<prefix>A'
+---@field org_agenda_set_tags? OrgMappingValue Default: '<prefix>t'
+---@field org_agenda_deadline? OrgMappingValue Default: '<prefix>id'
+---@field org_agenda_schedule? OrgMappingValue Default: '<prefix>is'
+---@field org_agenda_additional? OrgMappingValue Default: '<prefix>v'
+---@field org_agenda_limit? OrgMappingValue Default: '~'
+---@field org_agenda_filter? OrgMappingValue Default: '/'
+---@field org_agenda_refile? OrgMappingValue Default: '<prefix>r'
+---@field org_agenda_refile_copy? OrgMappingValue Default: '<prefix>R'
+---@field org_agenda_add_note? OrgMappingValue Default: '<prefix>na'
+---@field org_agenda_open_at_point? OrgMappingValue Default: '<prefix>o'
+---@field org_agenda_show_help? OrgMappingValue Default: 'g?'
+---
+---@class OrgMappingsCapture
+---@field org_capture_finalize? OrgMappingValue Default: '<C-c>'
+---@field org_capture_refile? OrgMappingValue Default: '<prefix>r'
+---@field org_capture_kill? OrgMappingValue Default: '<prefix>k'
+---@field org_capture_show_help? OrgMappingValue Default: 'g?'
+---
+---@class OrgMappingsNote
+---@field org_note_finalize? OrgMappingValue Default: '<C-c>'
+---@field org_note_kill? OrgMappingValue Default: '<prefix>k'
+---
+---@class OrgMappingsOrg
+---@field org_refile? OrgMappingValue Default: '<prefix>r'
+---@field org_refile_copy? OrgMappingValue Default: '<prefix>R'
+---@field org_timestamp_up_day? OrgMappingValue Default: '<S-UP>'
+---@field org_timestamp_down_day? OrgMappingValue Default: '<S-DOWN>'
+---@field org_timestamp_up? OrgMappingValue Default: '<C-a>'
+---@field org_timestamp_down? OrgMappingValue Default: '<C-x>'
+---@field org_change_date? OrgMappingValue Default: 'cid'
+---@field org_priority? OrgMappingValue Default: '<prefix>,'
+---@field org_priority_up? OrgMappingValue Default: 'ciR'
+---@field org_priority_down? OrgMappingValue Default: 'cir'
+---@field org_todo? OrgMappingValue Default: 'cit'
+---@field org_todo_prev? OrgMappingValue Default: 'ciT'
+---@field org_toggle_checkbox? OrgMappingValue Default: '<C-Space>'
+---@field org_update_cookies? OrgMappingValue Default: '<prefix>#'
+---@field org_timer_start? OrgMappingValue Default: '<prefix>x0'
+---@field org_timer_insert? OrgMappingValue Default: '<prefix>x.'
+---@field org_timer_item? OrgMappingValue Default: '<prefix>x-'
+---@field org_timer_pause_or_continue? OrgMappingValue Default: '<prefix>x,'
+---@field org_timer_stop? OrgMappingValue Default: '<prefix>x_'
+---@field org_timer_set_timer? OrgMappingValue Default: '<prefix>x;'
+---@field org_toggle_heading? OrgMappingValue Default: '<prefix>*'
+---@field org_open_at_point? OrgMappingValue Default: '<prefix>o'
+---@field org_edit_special? OrgMappingValue Default: "<prefix>'"
+---@field org_add_note? OrgMappingValue Default: '<prefix>na'
+---@field org_cycle? OrgMappingValue Default: '<TAB>'
+---@field org_global_cycle? OrgMappingValue Default: '<S-TAB>'
+---@field org_archive_subtree? OrgMappingValue Default: '<prefix>$'
+---@field org_set_tags_command? OrgMappingValue Default: '<prefix>t'
+---@field org_toggle_pretty_entities? OrgMappingValue Default: '<prefix>x\\'
+---@field org_preview_link? OrgMappingValue Default: '<prefix>xL'
+---@field org_toggle_inline_images? OrgMappingValue Default: '<prefix>xV'
+---@field org_toggle_latex_preview? OrgMappingValue Default: '<prefix>xl'
+---@field org_archive_to_archive_sibling? OrgMappingValue Default: '<prefix>xA'
+---@field org_clock_resolve? OrgMappingValue Default: '<prefix>xz'
+---@field org_footnote_action? OrgMappingValue Default: '<prefix>iF'
+---@field org_encrypt_entry? OrgMappingValue Default: '<prefix>xE'
+---@field org_decrypt_entry? OrgMappingValue Default: '<prefix>xD'
+---@field org_feed_update_all? OrgMappingValue Default: '<prefix>xg'
+---@field org_feed_goto_inbox? OrgMappingValue Default: '<prefix>xG'
+---@field org_cite_insert? OrgMappingValue Default: '<prefix>x@'
+---@field org_toggle_timestamp_overlays? OrgMappingValue Default: '<prefix>xt'
+---@field org_table_edit_formulas? OrgMappingValue Default: '<prefix>|e'
+---@field org_table_plot? OrgMappingValue Default: '<prefix>|g'
+---@field org_table_toggle_column_width? OrgMappingValue Default: '<prefix>|s'
+---@field org_table_toggle_shrink? OrgMappingValue Default: '<prefix>|S'
+---@field org_toggle_archive_tag? OrgMappingValue Default: '<prefix>A'
+---@field org_toggle_ordered_property? OrgMappingValue Default: '<prefix>xO'
+---@field org_do_promote? OrgMappingValue Default: '<<'
+---@field org_do_demote? OrgMappingValue Default: '>>'
+---@field org_promote_subtree? OrgMappingValue Default: '<s'
+---@field org_demote_subtree? OrgMappingValue Default: '>s'
+---@field org_meta_return? OrgMappingValue Add heading, item or row (context-dependent) Default: '<Leader><CR>'
+---@field org_return? OrgMappingValue Default: '<CR>'
+---@field org_insert_heading_respect_content? OrgMappingValue Add new heading after current heading block (same level) Default: '<prefix>ih'
+---@field org_insert_todo_heading? OrgMappingValue Add new todo heading right after current heading (same level) Default: '<prefix>iT'
+---@field org_insert_todo_heading_respect_content? OrgMappingValue Add new todo heading after current heading block (same level). Default: '<prefix>it'
+---@field org_move_subtree_up? OrgMappingValue Default: '<prefix>K'
+---@field org_move_subtree_down? OrgMappingValue Default: '<prefix>J'
+---@field org_beamer_select_environment? OrgMappingValue Default: '<prefix>xB'
+---@field org_export? OrgMappingValue Default: '<prefix>e'
+---@field org_next_visible_heading? OrgMappingValue Default: '}'
+---@field org_previous_visible_heading? OrgMappingValue Default: '{'
+---@field org_forward_heading_same_level? OrgMappingValue Default: ']]'
+---@field org_backward_heading_same_level? OrgMappingValue Default: '[['
+---@field outline_up_heading? OrgMappingValue Default: 'g{'
+---@field org_deadline? OrgMappingValue Default: '<prefix>id'
+---@field org_schedule? OrgMappingValue Default: '<prefix>is'
+---@field org_time_stamp? OrgMappingValue Default: '<prefix>i.'
+---@field org_time_stamp_inactive? OrgMappingValue Default: '<prefix>i!'
+---@field org_toggle_timestamp_type? OrgMappingValue Default: '<prefix>d!'
+---@field org_insert_link? OrgMappingValue Default: '<prefix>li'
+---@field org_store_link? OrgMappingValue Default: '<prefix>ls'
+---@field org_clock_in? OrgMappingValue Default: '<prefix>xi'
+---@field org_clock_out? OrgMappingValue Default: '<prefix>xo'
+---@field org_clock_cancel? OrgMappingValue Default: '<prefix>xq'
+---@field org_clock_goto? OrgMappingValue Default: '<prefix>xj'
+---@field org_set_effort? OrgMappingValue Default: '<prefix>xe'
+---@field org_attach? OrgMappingValue Default: '<prefix>xa'
+---@field org_set_property? OrgMappingValue Default: '<prefix>xp'
+---@field org_delete_property? OrgMappingValue Default: '<prefix>xP'
+---@field org_show_help? OrgMappingValue Default: 'g?'
+---@field org_babel_tangle? OrgMappingValue Default: '<prefix>bt'
+---@field org_babel_execute? OrgMappingValue Default: '<prefix>be'
+---@field org_babel_execute_async? OrgMappingValue Default: '<prefix>ba'
+---@field org_babel_cancel? OrgMappingValue Default: '<prefix>bc'
+---@field org_babel_execute_buffer? OrgMappingValue Default: '<prefix>bb'
+---@field org_babel_execute_subtree? OrgMappingValue Default: '<prefix>bs'
+---@field org_babel_remove_result? OrgMappingValue Default: '<prefix>bk'
+---@field org_babel_remove_all_results? OrgMappingValue Default: '<prefix>bK'
+---@field org_babel_next_block? OrgMappingValue Default: '<prefix>bn'
+---@field org_babel_previous_block? OrgMappingValue Default: '<prefix>bp'
+---@field org_babel_goto_named? OrgMappingValue Default: '<prefix>bg'
+---@field org_babel_goto_result? OrgMappingValue Default: '<prefix>br'
+---@field org_babel_expand? OrgMappingValue Default: '<prefix>bv'
+---@field org_babel_kill_sessions? OrgMappingValue Default: '<prefix>bx'
+
+---@class OrgMappingsTextObjects
+---@field inner_heading? OrgMappingValue Default: 'ih'
+---@field around_heading? OrgMappingValue Default: 'ah'
+---@field inner_subtree? OrgMappingValue Default: 'ir'
+---@field around_subtree? OrgMappingValue Default: 'ar'
+---@field inner_heading_from_root? OrgMappingValue Default: 'Oh'
+---@field around_heading_from_root? OrgMappingValue Default: 'OH'
+---@field inner_subtree_from_root? OrgMappingValue Default: 'Or'
+---@field around_subtree_from_root? OrgMappingValue Default: 'OR'
+---
+---@class OrgMappingsEditSrc
+---@field org_edit_src_abort? OrgMappingValue Default: '<prefix>k'
+---@field org_edit_src_save? OrgMappingValue Default: '<prefix>w'
+---@field org_edit_src_save_exit? OrgMappingValue Default: "<prefix>'"
+---@field org_edit_src_show_help? OrgMappingValue Default: 'g?'
+---
+---@class OrgEmacsConfig
+---@field executable_path? string path to emacs executable. Default: 'emacs'
+---@field config_path? string | nil path to emacs config file. If nil, attempts to find the config automatically. Default: nil
+---
+
+---@class OrgUiConfig
+---@field folds? { colored: boolean } Should folds be colored or use the default folding highlight. Default: { colored: true }
+---@field menu? { handler: fun() | nil } Menu configuration
+---@field input? { use_vim_ui: boolean } Input configuration
+---@field agenda? { preview_window?: vim.lsp.util.open_floating_preview.Opts } Agenda preview window option
+
+---@class OrgMappingsConfig
+---@field disable_all? boolean Disable all mappings. Default: false
+---@field org_return_uses_meta_return? boolean When true, `<CR>` will act as `<Leader><CR>` when applicable. Default: false
+---@field prefix? string Default prefix for mappings. Default: '<Leader>o'
+---@field global? OrgMappingsGlobal
+---@field agenda? OrgMappingsAgenda
+---@field capture? OrgMappingsCapture
+---@field note? OrgMappingsNote
+---@field edit_src? OrgMappingsEditSrc
+---@field org? OrgMappingsOrg
+---@field text_objects? OrgMappingsTextObjects
+
+---@class OrgConfigOpts
+---@field org_table_formula_constants? table<string, string|number>
+---@field org_table_allow_automatic_line_recalculation? boolean
+---@field org_agenda_exporter_settings? table<string, {title?: string, include_entry_text?: boolean, include_grid?: boolean}>
+---@field org_agenda_max_entries? integer Maximum entries per day or list. Zero means unlimited.
+---@field org_agenda_include_diary? boolean
+---@field org_diary_file? string|string[]
+---@field org_agenda_persistent_marks? boolean
+---@field org_agenda_bulk_custom_functions? table<string, fun(headline: OrgHeadline): any>
+---@field org_clock_persist? boolean Remember recently clocked files across sessions.
+---@field org_clock_report_include_clocking_task? boolean
+---@field org_agenda_files? string | string[] Path(s) to org files. Can be a glob pattern (example: `~/org/**/*`). Default: {}
+---@field org_default_notes_file? string Path to default file for captures. Default: ''
+---@field org_todo_keywords? string[] List of todo/done states, separated by `|`. Default: { 'TODO', '|', 'DONE' }
+---@field org_todo_repeat_to_state? string | nil An `org_todo_keywords` todo entry to use as a "starting" state for repeatable todos. Defaults to first todo state
+---@field org_todo_keyword_faces? table<string, string> Custom faces (colors) for todo keywords. Default: {}
+---@field org_deadline_warning_days? number Number of days during which deadline becomes visible in today's agenda. Default: 14
+---@field org_agenda_min_height? number Minimum height of the agenda window. Default: 16
+---@field org_agenda_span? OrgAgendaSpan Default time span for the agenda view. Default: 'week'
+---@field org_agenda_start_on_weekday? number | false From which day in week (ISO weekday, 1 is Monday) to show the agenda. Applies only to spans of 7 or 14 days (`week`, 7, 14), which start on that weekday on or before the start day; other spans start on the start day (today, or the date picked with `org_agenda_goto_date`). Default: 1
+---@field org_agenda_start_day? string | nil Offset applied to the `org_agenda_start_on_weekday` in format `+1d`, `+2w`, etc. Default: nil
+---@field calendar_week_start_day? 0 | 1 From which day to start the week in the Calendar. 0 is Sunday, 1 is Monday. Default: 1
+---@field calendar? OrgCalendarSettings Calendar settings
+---@field org_capture_templates_contexts? table<string, table|function> Where a capture template is offered: per key, a list of rules `{ in_file, not_in_file, in_buffer, not_in_buffer, in_mode, not_in_mode, when, template }`. Default: {}
+---@field org_capture_templates? table<string, OrgCaptureTemplateOpts> Templates for capture. Default: { t = { description = 'Task', template = '* TODO %?\n  %u' } }
+---@field org_startup_folded? 'overview' | 'content' | 'showeverything' |'inherit' How many levels of headings to show when opening a file. Default: 'overview'
+---@field org_agenda_skip_scheduled_if_done? boolean If true, scheduled entries marked as done will not be shown in the agenda. Default: false
+---@field org_agenda_skip_deadline_if_done? boolean If true, deadline entries marked as done will not be shown in the agenda. Default: false
+---@field org_agenda_text_search_extra_files? ('agenda-archives')[] Additional files to earch from agenda search prompt. Default: {}
+---@field org_agenda_hide_empty_blocks? boolean Hide empty custom agenda commands in agenda view. Default: false
+---@field org_agenda_prefix_format? string | table<string, string | fun(headline: OrgHeadline, agenda_item?: OrgAgendaItem): string> What stands in front of an entry in an agenda line, as Emacs's org-agenda-prefix-format. Default: nil
+---@field org_stuck_projects? table Which entries are projects and what makes one not stuck: { search, keywords, tags, pattern }. Default: { '+LEVEL=2/-DONE', { 'TODO', 'NEXT', 'NEXTACTION' }, {}, '' }
+---@field org_agenda_custom_commands? table<string, OrgAgendaCustomCommand> Custom commands for the agenda view. Default: {}
+---@field org_agenda_block_separator? string Separator for blocks in the agenda view. Default: '-'
+---@field org_agenda_sorting_strategy? table<'agenda' | 'todo' | 'tags', OrgAgendaSortingStrategy[]> Sorting strategy for the agenda view. See docs for default value
+---@field org_agenda_remove_tags? boolean If true, tags will be removed from the all agenda views. Default: false
+---@field org_agenda_use_time_grid? boolean If true, Render time grid in agenda as set by org_agenda_time_grid. Default: true
+---@field org_agenda_show_future_repeats? boolean | 'next' If true, show all future repeats. If `next`, show only next repeat. If false, do hnot show any repeats. Default: true
+---@field org_agenda_time_grid? OrgAgendaTimeGridOpts Agenda time grid configuration. Default: { type = { 'daily', 'today', 'require-timed' }, times = { 800, 1000, 1200, 1400, 1600, 1800, 2000 }, time_separator = '┄┄┄┄┄', time_label = '┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄' }
+---@field org_agenda_current_time_string? string String to indicate current time on the time grid. Default: '<- now -----------------------------------------------'
+---@field org_priority_highest? string | number Highest priority level. Default: 'A'
+---@field org_priority_default? string | number Default priority level. Default: 'B'
+---@field org_priority_lowest? string | number Lowest priority level. Default: 'C'
+---@field org_priority_start_cycle_with_default? boolean If true, cycling priorities will start with the default priority. Default: true
+---@field org_refile_targets? {file?:string,files?:string[],maxlevel?:integer,level?:integer,todo?:string,tag?:string,regexp?:string}[] Agenda, current or explicit file targets
+---@field org_refile_use_cache? boolean Cache filtered headings until the file or rules change
+---@field org_archive_reversed_order? boolean Put new archives before older headings
+---@field org_archive_mark_done? boolean|string Mark an archived TODO done, optionally using a particular done keyword
+---@field org_footnote_section? string|false Heading for footnotes, or false for the section of the first reference
+---@field org_inlinetask_default_state? string|false Keyword to insert on new inline tasks
+---@field org_sparse_tree_default_date_type? 'auto'|'both'|'all'|'scheduled'|'deadline'|'active'|'inactive'|'closed'
+---@field org_link_abbrev_functions? table<string,fun(text:string):string> Named link transforms
+---@field org_display_remote_inline_images? boolean Allow HTTP(S) downloads for inline images
+---@field org_archive_location? string Location where to archive subtrees. `%s` indicates the file name from where archiving is done. Default: '%s_archive::'
+---@field org_tags_column? number Padding for tags column. Negative indicates how many columns to pad from headline. Positive indicates specific column. Default: -80
+---@field org_link_abbrev_alist? table<string, string> Link abbreviations for every file, as `#+LINK:` lines give for one: `{ gh = 'https://github.com/', wp = 'https://en.wikipedia.org/wiki/%s' }`. Default: {}
+---@field org_attach_id_dir? string Where attachment directories made from an ID go, relative to the org file. Default: 'data/'
+---@field org_attach_method? 'cp' | 'mv' | 'ln' | 'lns' How a file is attached. Default: 'cp'
+---@field org_attach_auto_tag? string | false Tag of an entry with attachments. Default: 'ATTACH'
+---@field org_attach_use_inheritance? boolean | 'selective' Use the attachment directory of an entry above. Default: 'selective'
+---@field org_clock_history_length? integer How many recently clocked entries are offered. Default: 5
+---@field org_clock_continuously? boolean A clock starts when the last one stopped. Default: false
+---@field org_clock_out_remove_zero_time_clocks? boolean Remove a clock of under a minute when clocking out. Default: false
+---@field org_clock_idle_time? integer Minutes without a key after which the time away is asked about. Default: nil
+---@field org_tag_alist? string[] Tags for every file without `#+TAGS:` lines, written as on such a line: `{ '@work(w) @home(h)', '{ laptop(l) phone(p) }' }`. Default: {}
+---@field org_use_fast_tag_selection? 'auto' | boolean Set tags with the tag menu: 'auto' when a declared tag has a key, true always, false never. Default: 'auto'
+---@field org_use_tag_inheritance? boolean If true, tags will be inherited from parent headlines. Default: true
+---@field org_tags_exclude_from_inheritance? string[] List of tags that should be excluded from tag inheritance. Default: {}
+---@field org_hide_leading_stars? boolean If true, leading stars on the headlines with level > 1 will be hidden. Default: false
+---@field org_hide_emphasis_markers? boolean If true, emphasis markers will be hidden with conceal feature. Default: false
+---@field org_ellipsis? string Ellipsis character to use when folding text. Default: '...'
+---@field org_log_done? 'time' | 'note' How to log done tasks. `time` indicates adding CLOSED date. `note` prompts for closing note. Default: 'time'
+---@field org_log_repeat? 'time' | 'note' | false How to log repeated tasks. `time` just logs the time of repeat. `note` prompts for closing note alongside the time. `false` disables. Default: 'time'
+---@field org_log_into_drawer? string | nil Drawer name where to log notes. Default: nil
+---@field org_log_reschedule? 'time' | 'note' | false Log changes of an existing scheduled date. `note` also prompts for a note. Default: false
+---@field org_log_redeadline? 'time' | 'note' | false Log changes of an existing deadline date. `note` also prompts for a note. Default: false
+---@field org_agenda_skip_function? fun(ctx: OrgAgendaSkipContext): boolean | nil Return true to leave an item out of the agenda view. Called for each item on each day. Default: nil
+---@field org_use_timezone_property? boolean Read the TIMEZONE and TIMEZONE_END properties of an entry as the zones of its times. Default: true
+---@field org_habit_show_habits? boolean List habits (entries with `:STYLE: habit`) in the agenda. Default: true
+---@field org_habit_show_habits_only_for_today? boolean List habits on today only. Default: true
+---@field org_habit_show_all_today? boolean On today, also list habits scheduled for a later day. Default: false
+---@field org_habit_graph_column? integer Window column where the graph of a habit starts. Default: 40
+---@field org_habit_preceding_days? integer Days before today in the graph. Default: 21
+---@field org_habit_following_days? integer Days after today in the graph. Default: 7
+---@field org_habit_today_glyph? string Mark of today in the graph. Default: '!'
+---@field org_habit_completed_glyph? string Mark of a day the habit was done. Default: '*'
+---@field org_habit_show_done_always_green? boolean Colour days the habit was done green even when it was late. Default: false
+---@field org_link_shell_confirm_function? boolean false runs `shell:` links without asking. Default: true
+---@field org_diary_date_style? 'american' | 'european' | 'iso' Order of a date in `diary-` functions of diary-style entries. Default: 'american'
+---@field org_agenda_start_with_entry_text_mode? boolean Open the agenda with the first lines of each entry shown. Default: false
+---@field org_agenda_entry_text_maxlines? integer How many lines of an entry are shown. Default: 5
+---@field org_agenda_entry_text_leaders? string What each such line starts with. Default: '    > '
+---@field org_agenda_start_with_follow_mode? boolean Open the agenda in follow mode. Default: false
+---@field org_agenda_clock_consistency_checks? { max_gap?: string|number, max_duration?: string|number, min_duration?: string|number, gap_ok_around?: (string|number)[] }
+---@field org_agenda_start_with_log_mode? boolean Open the agenda in log mode (what was closed and clocked each day). Default: false
+---@field org_agenda_log_mode_items? ('closed' | 'clock' | 'state')[] What log mode lists; 'state' adds every logged state change. Default: { 'closed', 'clock' }
+---@field org_agenda_show_subtree_on_jump? boolean Open all folds of an entry when jumping to it from the agenda. Default: true
+---@field org_agenda_include_holidays? boolean List the holidays of each agenda day after its entries. Default: false
+---@field org_pretty_entities? boolean Show entities (`\\alpha`), sub/superscripts and horizontal rules as characters (display only). Default: false
+---@field org_pretty_entities_include_sub_superscripts? boolean Default: true
+---@field org_use_sub_superscripts? boolean|'{}' `'{}'`: only `x^{2}` and `a_{i}` count. Default: true
+---@field org_startup_with_inline_images? boolean Show the pictures of image links in every org buffer. Default: false
+---@field org_image_actual_width? integer Width in pixels for inline images; nil: the picture's own width. Default: nil
+---@field org_image_max_rows? integer The most screen lines one inline image takes. Default: 20
+---@field org_footnote_auto_label? boolean|'confirm'|'plain'|'random' How a new footnote gets its label: true the next number, 'confirm' asks with it offered, 'plain' asks, 'random' four hex digits. Default: true
+---@field org_footnote_define_inline? boolean A new footnote is an inline one, `[fn:1:text]`. Default: false
+---@field org_depend? boolean Honour the TRIGGER and BLOCKER properties of entries (org-depend). Default: true
+---@field org_publish_project_alist? table<string, table> Publishing projects by name: `{ base_directory, publishing_directory, base_extension?, recursive?, exclude?, include?, publishing_function?, auto_sitemap?, sitemap_filename?, sitemap_title?, sitemap_style?, sitemap_sort_files?, sitemap_sort_folders?, sitemap_format_entry?, preparation_function?, completion_function?, makeindex?, index_filename?, index_title?, filters?, options? }` or `{ components = { names } }`. Default: {}
+---@field org_crypt_key? string The GnuPG key entries are encrypted for; '' asks for a passphrase. Default: ''
+---@field org_crypt_tag_matcher? string The tag of entries to encrypt. Default: 'crypt'
+---@field org_crypt_use_before_save? boolean Encrypt the entries with the tag whenever the file is written. Default: false
+---@field org_crypt_disable_auto_save? boolean Turn the swap file and undo file of a buffer off when an entry is decrypted in it. Default: true
+---@field org_protocol_default_template_key? string The capture template of an org-protocol capture that names none. Default: nil (the menu)
+---@field org_protocol_project_alist? table<string, table> For org-protocol open-source: `{ base_url, working_directory, online_suffix?, working_suffix? }` by name. Default: {}
+---@field org_protocol_protocol_alist? table<string, function> Handlers of your own for org-protocol links, by protocol name. Default: {}
+---@field org_feed_alist? table<string, table> Feeds by name: `{ url, file, headline, template?, filter? }`. Default: {}
+---@field org_ascii_charset? 'ascii'|'latin1'|'utf-8' Characters the plain text export may use for rules, bullets and entities. Default: 'ascii'
+---@field org_startup_shrink_all_tables? boolean Show table columns with a width cookie (`<10>`) at that width when a file is opened. Default: false
+---@field org_latex_tables_booktabs? boolean LaTeX export: rules of the package booktabs (\\toprule, \\midrule, \\bottomrule) in tables. `#+ATTR_LATEX: :booktabs t` or `nil` sets it for one table. Default: false
+---@field org_latex_src_block_backend? 'verbatim'|'listings'|'minted' LaTeX export: how source blocks are written. Default: 'verbatim'
+---@field org_startup_with_latex_preview? boolean Show formulas as pictures when a file is opened. Default: false
+---@field org_preview_scale? number Size of the formula pictures; 1 is about the size of the text. Default: 1
+---@field org_preview_typst_header? string|string[] Typst lines for every formula picture (a font: `#set text(font: "...")`)
+---@field org_typst_math? 'typst'|'latex' What stands between `$...$` in a Typst export: Typst math, passed on as it is, or LaTeX math, rendered by the Typst package mitex. `#+TYPST_MATH:` sets it for one file. Default: 'typst'
+---@field org_typst_command? string The Typst program that makes the PDF. Default: 'typst'
+---@field org_typst_header? string|string[] Typst lines every exported document starts with, before its `#+TYPST_HEADER:` lines (a template: `#import ...` and `#show: ...`)
+---@field org_typst_mitex_version? string Version of the Typst package mitex to import for LaTeX math. Default: '0.2.7'
+---@field org_beamer_environments_extra? table<string,string[]> Beamer block names mapped to opening and closing templates
+---@field org_export_filters? table<string,function|function[]> Hooks for before_parsing, options, parse_tree and final_output
+---@field org_export_use_babel? boolean Evaluate result-producing blocks during native document export. Default: false
+---@field org_export_allow_bind_keywords? boolean Let `#+BIND: variable value` lines of a file change export settings. Default: false
+---@field org_cite_global_bibliography? string|string[] BibTeX and CSL JSON files used for citations in every document, after its `#+BIBLIOGRAPHY:` lines. Default: {}
+---@field org_display_custom_times? boolean Show timestamps in `org_time_stamp_custom_formats` (display only). Default: false
+---@field org_time_stamp_custom_formats? string[] strftime formats for a date and for a date with a time. Default: { '%m/%d/%y %a', '%m/%d/%y %a %H:%M' }
+---@field org_enforce_todo_dependencies? boolean Block switching to a done state while children (or earlier siblings under an `ORDERED` parent) are not done. Default: false
+---@field org_enforce_todo_checkbox_dependencies? boolean Block switching to a done state while the entry has an unticked checkbox. Default: false
+---@field org_agenda_include_inactive_timestamps? boolean List entries on the days of their inactive timestamps too. Default: false
+---@field org_agenda_overriding_columns_format? string The format of the agenda's column view; nil: the `#+COLUMNS:` of the first entry's file, else the default. Default: nil
+---@field org_agenda_sticky? boolean An agenda command opened again comes back as it was left (dates, filter, log mode, marks). Default: false
+---@field org_agenda_dim_blocked_tasks? boolean|'invisible' Dim blocked tasks in the agenda, or leave them out with 'invisible'. Default: true
+---@field org_highlight_latex_and_related? 'native' | 'entities' | nil What level of latex highlighting to use. This option is experimental. Default: nil
+---@field org_icalendar_include_todo? boolean | 'all' | string[] Which TODO entries become tasks in an iCalendar export. Default: false
+---@field org_icalendar_use_deadline? string[] Default: { 'event-if-not-todo', 'todo-due' }
+---@field org_icalendar_use_scheduled? string[] Default: { 'todo-start' }
+---@field org_icalendar_with_timestamps? boolean | 'active' | 'inactive' Default: 'active'
+---@field org_icalendar_include_body? boolean | integer Default: true
+---@field org_icalendar_categories? string[] Default: { 'local-tags', 'category' }
+---@field org_icalendar_alarm_time? integer Minutes before a timed event. Default: 0
+---@field org_icalendar_exclude_tags? string[] Default: {}
+---@field org_icalendar_timezone? string Default: nil
+---@field org_icalendar_combined_agenda_file? string Default: '~/org.ics'
+---@field org_icalendar_combined_name? string Default: 'OrgMode'
+---@field org_custom_exports? table<string, OrgCustomExport> List of custom exports. Default: {}
+---@field org_adapt_indentation? boolean Add spaces as indents to the content. Default: true
+---@field org_startup_indented? boolean If true, apply virtual indents to the content. Default: false
+---@field org_indent_mode_turns_off_org_adapt_indentation? boolean If true, turning on indent mode will turn off `org_adapt_indentation`. Default: true
+---@field org_indent_mode_turns_on_hiding_stars? boolean If true, turning on indent mode will hide leading stars. Default: true
+---@field org_time_stamp_rounding_minutes? number Rounding minutes for time stamps. Default: 5
+---@field org_cycle_separator_lines? number Min number of spaces are needed at the end of headline to show empty line between folds. Default: 2
+---@field org_blank_before_new_entry? { heading: boolean, plain_list_item: boolean } Should blank line be prepended. Default: { heading = true, plain_list_item = false }
+---@field org_src_window_setup? string | fun() How to open "special edit" buffer window. Default: 'top 16new'
+---@field org_edit_src_content_indentation? number Addditional ndentation number applied when editing a SRC block through special edit. Default: 0
+---@field org_id_uuid_program? string External proram to generate UUIDs. Default: 'uuidgen'
+---@field org_id_ts_format? string  Format of the id generated when `org_id_method = 'ts'`. Default: '%Y%m%d%H%M%S'
+---@field org_id_method? 'uuid' | 'ts' | 'org' What method to use to generate ids via org.id module. Default: 'uuid'
+---@field org_id_prefix? string | nil Prefix to apply to id when `org_id_method = 'org'`. Default: nil
+---@field org_id_link_to_org_use_id? boolean If true, Storing a link to the headline will automatically generate ID for that headline. Default: false
+---@field org_checkbox_hierarchical_statistics? boolean If false, the cookie of a heading counts the checkboxes of its whole tree, at every depth. Default: true
+---@field org_use_property_inheritance? boolean | string | string[] If true, properties are inherited by sub-headlines; may also be a regex or list of property names. Default: false
+---@field org_confirm_babel_evaluate? boolean | fun(lang: string, body: string): boolean Ask before a source block is evaluated. Default: true
+---@field org_babel_timeout? number Seconds a source block may run. Default: no limit
+---@field org_babel_python_command? string Default: python3, else python
+---@field org_babel_library? string[] Files whose named blocks can be called from every file. Default: {}
+---@field org_babel_languages? table<string, table | function> More languages for source blocks. Default: {}
+---@field org_babel_default_header_args? table<string, string> Default header args for org-babel blocks: Default: { [':tangle'] = 'no', [':noweb'] = 'no' }
+---@field win_split_mode? 'horizontal' | 'vertical' | 'auto' | 'float' | 'edit' | 'tabnew' | string[] How to open agenda and capture windows. Default: 'horizontal'
+---@field win_border? 'none' | 'single' | 'double' | 'rounded' | 'solid' | 'shadow' | string[] Border configuration for `win_split_mode = 'float'`. Default: 'single'
+---@field notifications? OrgNotificationsConfig Notification settings
+---@field mappings? OrgMappingsConfig Mappings configuration
+---@field emacs_config? OrgEmacsConfig Emacs cnfiguration
+---@field ui? OrgUiConfig UI configuration
+---@field hyperlinks? OrgHyperlinksConfig  Custom sources for hyperlinks

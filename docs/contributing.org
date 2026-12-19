@@ -1,0 +1,24 @@
+#+OPTIONS: H:9 ^:nil
+* Contributing to orgplus
+
+See the [[file:../CONTRIBUTING.md][contributor guide]] for issue reports, licensing, tests and how to
+compare changes with nvim-orgmode. Report problems with this fork in the
+orgplus repository.
+
+** Parser
+:PROPERTIES:
+:CUSTOM_ID: parser
+:END:
+Parsing is done via the built-in Tree-sitter parser and the [[https://github.com/nvim-orgmode/tree-sitter-org][tree-sitter-org]] grammar.
+
+Orgplus pins a commit of tree-sitter-org. To update the parser, follow these steps.
+
+1. Update =version= and =revision= in =lua/orgplus/parser.lua= and the release
+   references in =docs/setup.md= and =doc/orgplus.txt=.
+2. Find what changed in the grammar: diff =src/node-types.json= and =test/corpus/= in
+   tree-sitter-org between the old and the new tag. Adjust =queries/org/*.scm= and the Lua code
+   that matches node types by name. A query with an unknown node type fails to load, but node names
+   in Lua strings and changes to the tree shape only show up in tests. A renamed highlight capture
+   breaks user overrides, so mark the commit as breaking.
+3. Run =:Org install_treesitter_grammar= to install the new version, then run =make check=
+   and check the highlighting in a few org files.

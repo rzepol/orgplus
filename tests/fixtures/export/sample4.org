@@ -1,0 +1,80 @@
+#+TITLE: Four
+#+OPTIONS: toc:nil num:nil
+#+INCLUDE: "inc.org" :minlevel 2
+#+INCLUDE: "inc.txt" src sh
+#+INCLUDE: "inc.txt" example :lines "2-3"
+#+INCLUDE: "inc.txt" :lines "-2"
+
+<2030-01-01 Tue>
+
+A paragraph [[https://example.com/a b?x=1&y=2][desc & more]] and <https://angle.example/x> and mailto:me@example.com
+and [[mailto:you@example.com]] and [[file:/abs/path/file.txt]] and [[file:~/home.org][home]] and [[./rel/pic.PNG]]
+and [[https://example.com/pic.png]] and [[file:sub/page.org::#sec][sec]] and [[id:abc-123][by id]] and [[*Target heading][star]]
+and *bold /italic _under_ nested/* and =a<b= and ~c&d~ and \\
+*not bold*text and a*b*c and /it/. and "(*paren*)" and 'q' and *two
+lines* ok.
+
+#+ATTR_HTML: :width 300 :alt A picture
+[[file:pic.png]]
+
+#+ATTR_HTML: :class fancy :id myp
+Para with attributes.
+
+#+ATTR_HTML: :class mine
+- item with =code=
+  second line
+
+  second paragraph of item
+- [ ] box item
+
+  #+begin_src c
+  int x = 1 < 2;
+  #+end_src
+- last
+
+1. one
+2. two
+   - sub a
+   - sub b
+3. three
+
+#+CAPTION: Listing caption
+#+NAME: lst
+#+begin_src lua
+  local x = 1
+    indented
+#+end_src
+
+#+begin_example -n 5
+line a
+line b
+#+end_example
+
+| <l> | <c> | <r> |
+| a   | b   | c   |
+| 1   |     | 2   |
+
+| only | body |
+| no   | head |
+
+|---+---|
+| x | y |
+|---+---|
+
+#+begin_export html
+<div class="raw">x</div>
+#+end_export
+
+#+begin_export latex
+\nope
+#+end_export
+
+\begin{equation}
+x = y < z
+\end{equation}
+
+* Target heading
+  :PROPERTIES:
+  :ID: abc-123
+  :END:
+  $$a<b$$ and \[c\] and \frac{1}{2} and \unknownthing and \alpha{}x and 10 $ and 20 $ ok.

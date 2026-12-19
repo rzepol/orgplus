@@ -1,0 +1,17 @@
+#+TITLE: Weekend plans
+
+This is a scratch copy. Press g? for shortcuts or use :help org.
+The trial uses Space as the leader key.
+
+* TODO Plan a picnic                                                   :home:
+  Press Tab to fold this list. Use Ctrl-Space to tick a box.
+
+  - [X] Choose a park
+  - [ ] Pack a blanket
+  - [ ] Bring lunch
+
+* TODO Return library books                                         :errands:
+  Press Space o T to change this task to DONE.
+
+* DONE Open a sample Org file
+  Try :Org capture t to add a task, then :Org agenda n to find it.

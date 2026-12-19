@@ -1,0 +1,36 @@
+#!/bin/sh
+# Launch an isolated Neovim with sample files, a copy, or a live directory.
+set -eu
+unset CDPATH
+root=$(cd "$(dirname "$0")/.." && pwd)
+xdg="$root/.xdg-trial"
+start=
+
+case "${1:-}" in
+  "")
+    mkdir -p "$xdg"
+    dir=$(mktemp -d "$xdg/sample.XXXXXXXX")
+    if [ "${ORGPLUS_PRESET:-}" = extended ]; then
+      for f in personal gcal work cantatas; do
+        cp "$root/tests/fixtures/$f.org" "$dir/"
+      done
+      start=personal.org
+    else
+      cp "$root/trial/example.org" "$dir/"
+      start=example.org
+    fi ;;
+  --copy)
+    source_dir=$(cd "${2:-$HOME/org}" && pwd)
+    mkdir -p "$xdg"
+    dir=$(mktemp -d "$xdg/copy.XXXXXXXX")
+    for f in "$source_dir"/*.org; do
+      if [ -f "$f" ]; then cp "$f" "$dir/"; fi
+    done
+    echo "Trial copy: $dir" ;;
+  *)
+    dir=$(cd "$1" && pwd) ;;
+esac
+
+XDG_CONFIG_HOME="$xdg/config" XDG_DATA_HOME="$xdg/data" \
+XDG_STATE_HOME="$xdg/state" XDG_CACHE_HOME="$xdg/cache" \
+ORGPLUS_TRIAL_START="$start" ORGPLUS_ORG_DIR="$dir" exec nvim -u "$root/trial/init.lua"

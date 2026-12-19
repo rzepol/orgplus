@@ -1,0 +1,963 @@
+local Edit = require('orgmode.files.edit')
+local utils = require('orgmode.utils')
+local Destination = require('orgmode.capture.destination')
+local config = require('orgmode.config')
+local Templates = require('orgmode.capture.templates')
+local Template = require('orgmode.capture.template')
+local Menu = require('orgmode.ui.menu')
+local Range = require('orgmode.files.elements.range')
+local OrgFile = require('orgmode.files.file')
+local CaptureWindow = require('orgmode.capture.window')
+local Datetree = require('orgmode.capture.template.datetree')
+local Input = require('orgmode.ui.input')
+local Promise = require('orgmode.utils.promise')
+
+---@return { mode: string, lhs: string }[] mappings of the current buffer in all modes
+local function buffer_keymaps()
+  local result = {}
+  for _, mode in ipairs({ 'n', 'i', 'v', 'x', 's', 'o' }) do
+    for _, map in ipairs(vim.api.nvim_buf_get_keymap(0, mode)) do
+      table.insert(result, { mode = mode, lhs = map.lhs })
+    end
+  end
+  return result
+end
+
+---@alias OrgOnCaptureClose fun(capture:OrgCapture, opts:OrgProcessCaptureOpts)
+---@alias OrgOnCaptureCancel fun(capture:OrgCapture)
+
+---@class OrgCapture
+---@field templates OrgCaptureTemplates
+---@field closing_note OrgCaptureWindow
+---@field files OrgFiles
+---@field on_pre_refile OrgOnCaptureClose
+---@field on_post_refile OrgOnCaptureClose
+---@field on_cancel_refile OrgOnCaptureCancel
+---@field private _windows table<number, OrgCaptureWindow>
+local Capture = {}
+Capture.__index = Capture
+
+---@param opts { files: OrgFiles, templates?: OrgCaptureTemplates, on_pre_refile?: OrgOnCaptureClose, on_post_refile?: OrgOnCaptureClose, on_cancel_refile?: OrgOnCaptureCancel }
+function Capture:new(opts)
+  local this = setmetatable({}, self)
+  this.files = opts.files
+  this.on_pre_refile = opts.on_pre_refile
+  this.on_post_refile = opts.on_post_refile
+  this.on_cancel_refile = opts.on_cancel_refile
+  this.templates = opts.templates or Templates:new()
+  this.closing_note = this:_setup_closing_note()
+  this._windows = {}
+  return this
+end
+
+---Capture with what a link from outside carries (org-protocol): `%a` and
+---`%:annotation` are the link, `%:link`, `%:description` and the other
+---names what came with it, `%i` its text.
+---@param info table { link, description, annotation, initial, ... }
+---@param key? string the template; the menu when nil
+function Capture:with_link(info, key)
+  if key and key ~= '' then
+    if not self.templates:get_list()[key] then
+      return utils.echo_error('No capture template with shortcut ' .. key)
+    end
+    self.link_info = info
+    self.initial_content = info.initial ~= '' and info.initial or nil
+    return self:open_template_by_shortcut(key)
+  end
+  self.link_info = info
+  self.preset_content = info.initial ~= '' and info.initial or nil
+  return self:prompt()
+end
+
+function Capture:prompt()
+  -- Called with a selection: that text is what `%i` of a template stands for
+  self.initial_content = self.preset_content
+  self.preset_content = nil
+  local mode = vim.fn.mode()
+  if mode == 'v' or mode == 'V' or mode == '\22' then
+    local ok, region = pcall(vim.fn.getregion, vim.fn.getpos('v'), vim.fn.getpos('.'), { type = mode })
+    if ok then
+      self.initial_content = table.concat(region, '\n')
+    end
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
+  end
+  -- where the capture began: decides which templates are offered
+  self.context = require('orgmode.capture.contexts').here()
+  self:_create_prompt(self.templates:get_list())
+end
+
+---@private
+function Capture:setup_mappings()
+  local maps = config:get_mappings('capture', vim.api.nvim_get_current_buf())
+  if not maps then
+    return
+  end
+  local capture_map = maps.org_capture_finalize
+  capture_map.map_entry
+    :with_handler(function()
+      return self:refile()
+    end)
+    :attach(capture_map.default_map, capture_map.user_map, capture_map.opts)
+
+  local refile_map = maps.org_capture_refile
+  refile_map.map_entry
+    :with_handler(function()
+      return self:refile_to_destination()
+    end)
+    :attach(refile_map.default_map, refile_map.user_map, refile_map.opts)
+
+  local kill_map = maps.org_capture_kill
+  kill_map.map_entry
+    :with_handler(function()
+      return self:kill(true)
+    end)
+    :attach(kill_map.default_map, kill_map.user_map, kill_map.opts)
+end
+
+---@param template OrgCaptureTemplate
+---@return OrgPromise<OrgCaptureWindow>
+function Capture:open_template(template)
+  template.files = self.files
+  template.initial_content = self.initial_content
+  self.initial_content = nil
+  template.link_info = self.link_info
+  self.link_info = nil
+  local window = CaptureWindow:new({
+    template = template,
+    resolve_file_target = function(capture_window, content)
+      return self:_resolve_new_file_target(capture_window, content)
+    end,
+    on_open = function(capture_window)
+      self._windows[capture_window.id] = capture_window
+      require('orgmode.capture.clocking').start(capture_window, template)
+      local before = {}
+      for _, map in ipairs(buffer_keymaps()) do
+        before[map.mode .. map.lhs] = true
+      end
+      self:setup_mappings()
+      -- A file capture hands its buffer over to the user when it ends, and
+      -- the capture mappings must not stay behind in it.
+      capture_window.mappings = vim.tbl_filter(function(map)
+        return not before[map.mode .. map.lhs]
+      end, buffer_keymaps())
+      if template.properties.immediate_finish then
+        local bufnr = capture_window:get_bufnr()
+        vim.schedule(function()
+          vim.cmd('stopinsert')
+          if self._windows[capture_window.id] and vim.api.nvim_get_current_buf() == bufnr then
+            self:refile()
+          end
+        end)
+      end
+    end,
+    on_close = function(capture_window, event)
+      return self:on_refile_close(capture_window, event)
+    end,
+  })
+
+  return window:open()
+end
+
+---@param shortcut string
+function Capture:open_template_by_shortcut(shortcut)
+  local template = self.templates:get_list()[shortcut]
+  if not template then
+    return utils.echo_error('No capture template with shortcut ' .. shortcut)
+  end
+  return self:open_template(template)
+end
+
+---A whole_file capture into a file that does not exist yet edits that file
+---directly instead of a temp buffer. Resolving the target runs on_pre_refile,
+---so for whole_file captures it runs here, once, and not again on refile.
+---@private
+---@param capture_window OrgCaptureWindow
+---@param content string[]
+---@return string | nil
+function Capture:_resolve_new_file_target(capture_window, content)
+  local template = capture_window.template
+  if not template.whole_file then
+    return nil
+  end
+  local opts = {
+    source_file = OrgFile:new({ filename = template:get_target(), lines = content }),
+    template = template,
+    capture_window = capture_window,
+  }
+  if self.on_pre_refile then
+    self.on_pre_refile(self, opts)
+  end
+  capture_window.pre_refile_done = true
+  local target = template:get_target()
+  if vim.fn.filereadable(target) == 1 then
+    return nil
+  end
+  return target
+end
+
+---@param capture_window OrgCaptureWindow
+---@param event string the autocmd that closes the capture
+function Capture:on_refile_close(capture_window, event)
+  -- Nothing is left to refile when the capture buffer is gone already
+  -- (Neovim exiting after the buffer was wiped)
+  if not vim.api.nvim_buf_is_valid(capture_window:get_bufnr()) then
+    return
+  end
+  local file_target = capture_window:get_file_target()
+  if capture_window:is_modified() then
+    local choice = vim.fn.confirm(
+      string.format('Do you want to refile this to %s?', capture_window.template:get_target()),
+      '&Yes\n&No'
+    )
+    vim.cmd([[redraw!]])
+    -- Escape keeps the capture open, which is impossible while Neovim exits
+    if choice == 0 and event ~= 'VimLeavePre' then
+      return capture_window:reopen()
+    end
+    local discard = choice == 2
+    if discard and not (file_target and vim.fn.filereadable(file_target) == 1) then
+      if self.on_cancel_refile then
+        self.on_cancel_refile(self)
+      end
+      require('orgmode.capture.clocking').abort(capture_window, capture_window.template)
+      return utils.echo_info('Canceled.')
+    end
+    if not discard and file_target then
+      local ok, err = pcall(Edit.write, capture_window:get_bufnr())
+      if not ok then
+        if event ~= 'VimLeavePre' then
+          capture_window:reopen()
+        end
+        return utils.echo_error(tostring(err))
+      end
+    end
+  end
+
+  if file_target then
+    return vim.schedule(function()
+      self:_finish_file_capture(capture_window)
+    end)
+  end
+
+  local restore = event ~= 'VimLeavePre' and capture_window:restore_on_failure()
+  local ok, opts = pcall(self._get_refile_vars, self, capture_window)
+  if not ok or not opts then
+    if restore then
+      restore()
+    end
+    if not ok then
+      utils.echo_error(tostring(opts))
+    end
+    return
+  end
+
+  vim.schedule(function()
+    local filed, err = pcall(self._refile_from_capture_buffer, self, opts)
+    if not filed then
+      if restore and self._windows[capture_window.id] then
+        restore()
+      end
+      utils.echo_error(tostring(err))
+    end
+  end)
+end
+
+---Write a capture that edits its new file directly, and hand the file over as
+---a normal buffer.
+---@private
+---@param capture_window OrgCaptureWindow
+function Capture:_finish_file_capture(capture_window)
+  local target = capture_window:get_file_target() --[[@as string]]
+  local file = self.files:get(target, { persist = true })
+  if self.on_post_refile then
+    self.on_post_refile(self, {
+      source_file = file,
+      destination_file = file,
+      template = capture_window.template,
+      capture_window = capture_window,
+    })
+  end
+  utils.echo_info(('Wrote %s'):format(target))
+  self:_release_file_buffer(capture_window, '')
+  self:kill(false, capture_window.id)
+end
+
+---Turn the capture buffer of a file capture into a normal buffer for its file.
+---@private
+---@param capture_window OrgCaptureWindow
+---@param bufhidden string
+function Capture:_release_file_buffer(capture_window, bufhidden)
+  local bufnr = capture_window:get_bufnr()
+  if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  for _, map in ipairs(capture_window.mappings or {}) do
+    pcall(vim.keymap.del, map.mode, map.lhs, { buffer = bufnr })
+  end
+  vim.bo[bufnr].bufhidden = bufhidden
+  vim.bo[bufnr].buflisted = true
+  vim.bo[bufnr].swapfile = vim.go.swapfile
+  vim.b[bufnr].org_capture = nil
+  vim.b[bufnr].org_capture_window_id = nil
+end
+
+---Abort a capture that edits its new file directly, as org-roam does in Emacs:
+---the captured text goes without asking, and only deleting a file already on
+---disk is asked for. The buffer stays loaded, so undo brings the text back.
+---@private
+---@param capture_window OrgCaptureWindow
+function Capture:_kill_file_capture(capture_window)
+  local target = capture_window:get_file_target() --[[@as string]]
+  local bufnr = capture_window:get_bufnr()
+  local on_disk = vim.fn.filereadable(target) == 1
+
+  self:_release_file_buffer(capture_window, 'hide')
+  -- Start a new undo block, so a single undo restores exactly the removed text
+  vim.bo[bufnr].undolevels = vim.bo[bufnr].undolevels
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {})
+  if on_disk then
+    Edit.write(bufnr)
+  end
+  if self.on_cancel_refile then
+    self.on_cancel_refile(self)
+  end
+  capture_window:kill()
+  self._windows[capture_window.id] = nil
+
+  if not on_disk then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  elseif vim.fn.confirm('Delete file for aborted capture?', '&No\n&Yes') == 2 then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+    vim.fn.delete(target)
+  end
+  utils.echo_info('Canceled.')
+end
+
+---Triggered when refiling from capture buffer
+function Capture:refile()
+  local capture_window = self._windows[vim.b.org_capture_window_id]
+  if capture_window:get_file_target() then
+    Edit.write(capture_window:get_bufnr())
+    return self:_finish_file_capture(capture_window)
+  end
+  local opts = self:_get_refile_vars(capture_window)
+  if not opts then
+    return
+  end
+
+  self:_refile_from_capture_buffer(opts)
+end
+
+---Refile to destination from capture buffer
+function Capture:refile_to_destination()
+  local capture_window = self._windows[vim.b.org_capture_window_id]
+  if capture_window:get_file_target() then
+    utils.echo_error('A capture into a new file cannot be refiled elsewhere')
+    return Promise.resolve(false)
+  end
+  local source_file = self.files:get_current_file()
+  local source_headline = source_file:get_headlines()[1]
+  return self:get_destination():next(function(destination)
+    if not destination then
+      return false
+    end
+    return self:_refile_from_capture_buffer({
+      template = capture_window.template,
+      capture_window = capture_window,
+      source_file = source_file,
+      source_headline = source_headline,
+      destination_file = destination.file,
+      destination_headline = destination.headline,
+    })
+  end)
+end
+
+---Triggered from org file when we want to refile headline
+function Capture:refile_headline_to_destination()
+  return self:_refile_from_org_file({
+    source_headline = self.files:get_closest_headline(),
+  })
+end
+
+---@private
+---@param opts OrgProcessCaptureOpts
+function Capture:_refile_from_capture_buffer(opts)
+  if self.on_pre_refile then
+    self.on_pre_refile(self, opts)
+  end
+  local target_level = 0
+  local target_line = -1
+  local destination_file = opts.destination_file
+  Edit.check_destination(destination_file.filename)
+  opts.target_was_loaded = destination_file:bufnr() > -1
+  local destination_headline = opts.destination_headline
+  local prepend = opts.template.prepend
+
+  if destination_headline then
+    if prepend then
+      target_line = destination_headline:get_range().start_line
+    else
+      target_line = destination_headline:get_range().end_line
+    end
+  elseif prepend then
+    target_line = 0
+  end
+
+  if opts.template.datetree then
+    destination_headline, target_line = Datetree:new({ files = self.files }):create(opts.template)
+  end
+
+  if destination_headline then
+    target_level = destination_headline:get_level()
+  end
+
+  if opts.template.type and opts.template.type ~= 'entry' then
+    return self:_file_text(opts, destination_headline)
+  end
+
+  local lines = opts.source_file.lines
+
+  if opts.source_headline then
+    lines = opts.source_headline:get_lines()
+    if destination_headline or opts.source_headline:get_level() > 1 then
+      lines = self:_adapt_headline_level(opts.source_headline, target_level, false)
+    end
+  end
+
+  lines = opts.template:apply_properties_to_lines(lines)
+
+  -- the line the entry starts on in its file, for jump_to_captured
+  local entry_line
+  local empty_before = opts.template.properties.empty_lines.before
+  destination_file:update_sync(function(file)
+    if not destination_headline and opts.template.regexp then
+      local line = vim.fn.search(opts.template.regexp, 'ncw')
+      if line > 0 then
+        entry_line = line + 1 + empty_before
+        return vim.api.nvim_buf_set_lines(file:bufnr(), line, line, false, lines)
+      end
+    end
+
+    local range = self:_get_destination_range_without_empty_lines(Range.from_line(target_line))
+    entry_line = range.start_line + 1 + empty_before
+    vim.api.nvim_buf_set_lines(file:bufnr(), range.start_line, range.end_line, false, lines)
+  end)
+
+  if self.on_post_refile then
+    self.on_post_refile(self, opts)
+  end
+  utils.echo_info(('Wrote %s'):format(destination_file.filename))
+  require('orgmode.capture.clocking').finish(opts.capture_window, opts.template, destination_file, entry_line)
+  self:kill(false, opts.capture_window.id)
+  self:_kill_target_buffer(opts, destination_file)
+  if opts.template.properties.jump_to_captured and entry_line then
+    vim.cmd('edit ' .. vim.fn.fnameescape(destination_file.filename))
+    pcall(vim.api.nvim_win_set_cursor, 0, { entry_line, 0 })
+    vim.cmd('normal! zv')
+  end
+  return true
+end
+
+---File a capture that is not an entry: a list item, a checkbox item, a line
+---of a table or plain text (the `type` of the template).
+---@private
+--- `kill_buffer`: the capture opened the target file, so it closes its
+--- buffer again (not when the file was open before, shown in a window, or
+--- the capture jumps to the entry).
+---@private
+function Capture:_kill_target_buffer(opts, destination_file)
+  local properties = opts.template.properties
+  if not properties.kill_buffer or opts.target_was_loaded or properties.jump_to_captured then
+    return
+  end
+  local bufnr = destination_file:bufnr()
+  if bufnr > -1 and not vim.bo[bufnr].modified and #vim.fn.win_findbuf(bufnr) == 0 then
+    pcall(vim.api.nvim_buf_delete, bufnr, {})
+  end
+end
+
+---@param opts OrgProcessCaptureOpts
+---@param destination_headline OrgHeadline | nil
+function Capture:_file_text(opts, destination_headline)
+  local Place = require('orgmode.capture.place')
+  local destination_file = opts.destination_file
+  local text = vim.deepcopy(opts.source_file.lines)
+  local heading = destination_headline and (destination_headline:get_range().start_line) or nil
+  local entry_line
+  destination_file:update_sync(function(file)
+    local bufnr = file:bufnr()
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    if not heading and opts.template.regexp then
+      local line = vim.fn.search(opts.template.regexp, 'ncw')
+      if line > 0 then
+        heading = line
+      end
+    end
+    local after, new_lines = Place.place(lines, heading, opts.template.type, text, opts.template.prepend)
+    if #new_lines == 0 then
+      return
+    end
+    -- a file that is one empty line holds nothing yet
+    if #lines == 1 and lines[1] == '' then
+      vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, new_lines)
+      entry_line = 1
+      return
+    end
+    vim.api.nvim_buf_set_lines(bufnr, after, after, false, new_lines)
+    entry_line = after + 1
+    if opts.template.type == 'table-line' then
+      -- the new line takes the widths of its table
+      local Table = require('orgmode.org.structure.table')
+      local all = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+      local first, last = Table.bounds(all, entry_line)
+      if first then
+        local rows = Table.parse(vim.list_slice(all, first, last))
+        vim.api.nvim_buf_set_lines(bufnr, first - 1, last, false, Table.render(rows, all[first]:match('^%s*')))
+      end
+    end
+  end)
+
+  if self.on_post_refile then
+    self.on_post_refile(self, opts)
+  end
+  utils.echo_info(('Wrote %s'):format(destination_file.filename))
+  require('orgmode.capture.clocking').finish(opts.capture_window, opts.template, destination_file, nil)
+  self:kill(false, opts.capture_window.id)
+  self:_kill_target_buffer(opts, destination_file)
+  if opts.template.properties.jump_to_captured and entry_line then
+    vim.cmd('edit ' .. vim.fn.fnameescape(destination_file.filename))
+    pcall(vim.api.nvim_win_set_cursor, 0, { entry_line, 0 })
+    vim.cmd('normal! zv')
+  end
+  return true
+end
+
+---Copy the headline at the cursor to a destination; the original stays
+---(Emacs: org-refile-copy)
+function Capture:copy_headline_to_destination()
+  return self:_refile_from_org_file({
+    source_headline = self.files:get_closest_headline(),
+    copy = true,
+  })
+end
+
+---Refile a headline from a regular org file (non-capture)
+---@private
+---@param opts OrgProcessRefileOpts
+---@return OrgPromise<number>
+function Capture:_refile_from_org_file(opts)
+  local source_headline = opts.source_headline
+  local source_file = source_headline.file
+  local destination_file = opts.destination_file
+  local destination_headline = opts.destination_headline
+
+  return Promise.resolve()
+    :next(function()
+      if not opts.destination_file then
+        return self:get_destination():next(function(destination)
+          if not destination then
+            return false
+          end
+          destination_file = destination.file
+          destination_headline = destination.headline
+          return destination
+        end)
+      end
+    end)
+    :next(function()
+      if not destination_file then
+        return false
+      end
+
+      local is_same_file = source_file.filename == destination_file.filename
+      if not is_same_file then
+        Edit.check_destination(destination_file.filename)
+      end
+
+      local target_level = 0
+      local target_line = -1
+
+      if destination_headline then
+        target_level = destination_headline:get_level()
+        target_line = destination_headline:get_range().end_line
+      end
+
+      local source_buf = source_file:bufnr()
+      local check_source = not opts.copy and not is_same_file and source_buf > 0 and Edit.watch_source(source_buf)
+      local lines = source_headline:get_lines()
+      local adapt_level = destination_headline or source_headline:get_level() > 1
+
+      if adapt_level and (opts.copy or not is_same_file) then
+        -- computed without touching the buffer
+        lines = self:_adapt_headline_level(source_headline, target_level, false)
+      end
+
+      destination_file:update_sync(function()
+        if is_same_file and not opts.copy then
+          -- Changing the level in the buffer is part of the refile, so it must not count as an unsaved edit before it
+          if adapt_level then
+            self:_adapt_headline_level(source_headline, target_level, is_same_file)
+          end
+          local item_range = source_headline:get_range()
+          return vim.cmd(
+            string.format('silent %d,%d move %s', item_range.start_line, item_range.end_line, target_line)
+          )
+        end
+
+        local range = self:_get_destination_range_without_empty_lines(Range.from_line(target_line))
+        target_line = range.start_line
+        vim.api.nvim_buf_set_lines(0, range.start_line, range.end_line, false, lines)
+      end)
+
+      if check_source and source_file.filename == utils.current_file_path() then
+        check_source()
+        local item_range = source_headline:get_range()
+        vim.api.nvim_buf_set_lines(source_buf, item_range.start_line - 1, item_range.end_line, true, {})
+      end
+
+      utils.echo_info(opts.message or ((opts.copy and 'Copied to %s' or 'Wrote %s'):format(destination_file.filename)))
+      return target_line + 1
+    end)
+end
+
+---@param headline OrgHeadline
+function Capture:refile_file_headline_to_archive(headline)
+  local file = headline.file
+
+  if file:is_archive_file() then
+    return utils.echo_warning('This file is already an archive file.')
+  end
+
+  local Location = require('orgmode.org.archive_location')
+  local target = Location.parse(
+    Location.location_at(Location.lines_of(file), headline:get_range().start_line),
+    file.filename
+  )
+  return Promise.resolve(Location.archive(self, headline, target))
+end
+
+---@param item OrgHeadline
+---@param target_level integer
+---@param is_same_file boolean
+function Capture:_adapt_headline_level(item, target_level, is_same_file)
+  -- Refiling in same file just moves the lines from one position
+  -- to another,so we need to apply demote instantly
+  local level = item:get_level()
+  if target_level == 0 then
+    return item:promote(level - 1, true, not is_same_file)
+  end
+  if level <= target_level then
+    return item:demote(target_level - level + 1, true, not is_same_file)
+  end
+  return item:promote(level - target_level - 1, true, not is_same_file)
+end
+
+--- Modify provided range to overwrite empty lines in the destination range
+--- Example destination file:
+--- ------------
+--- * Headline 1
+---
+---
+--- * Headline 2
+--- ------------
+--- Refiling "Headline 3" to "Headline 1" will remove empty line and we get this:
+--- ------------
+--- * Headline 1
+--- ** Headline 3
+--- * Headline 2
+--- ------------
+function Capture:_get_destination_range_without_empty_lines(range)
+  local line_count = vim.api.nvim_buf_line_count(0)
+
+  local end_line = range.end_line
+  if end_line < 0 then
+    end_line = end_line + line_count + 1
+  end
+
+  local start_line = end_line - 1
+
+  local is_line_empty = function(row)
+    local line = vim.api.nvim_buf_get_lines(0, row, row + 1, true)[1]
+    line = vim.trim(line)
+    return #line == 0
+  end
+
+  while start_line >= 0 and is_line_empty(start_line) do
+    start_line = start_line - 1
+  end
+  start_line = start_line + 1
+
+  while end_line < line_count and is_line_empty(end_line) do
+    end_line = end_line + 1
+  end
+
+  range.start_line = start_line
+  range.end_line = end_line
+  return range
+end
+
+--- Prompt for file (and headline) where to refile to
+--- @return OrgPromise<{ file: OrgFile, headline?: OrgHeadline}>
+function Capture:get_destination()
+  local files = Destination.for_refile(self.files)
+  return Input.open('Enter destination: ', '', function(arg_lead)
+    return self:autocomplete_refile(arg_lead, files)
+  end):next(function(answer)
+    if not answer then
+      return false
+    end
+    local target, err = Destination.resolve(answer, files)
+    if not target then
+      utils.echo_error(err)
+      return false
+    end
+    return target
+  end)
+end
+
+---@param arg_lead string
+---@param files table<string, OrgFile>
+---@return string[]
+function Capture:autocomplete_refile(arg_lead, files)
+  return Destination.complete(arg_lead, files)
+end
+
+function Capture:build_note_capture(title)
+  return CaptureWindow:new({
+    template = Template:new({
+      template = '# ' .. title .. '\n\n%?',
+    }),
+    on_finish = function(content)
+      local result = {}
+
+      -- Remove lines from the beginning that are empty or comments
+      -- until we find a non-empty line
+      local trim_obsolete = true
+
+      for _, line in ipairs(content) do
+        local is_non_empty_line = not line:match('^%s*#%s') and vim.trim(line) ~= ''
+
+        if trim_obsolete and is_non_empty_line then
+          trim_obsolete = false
+        end
+
+        if not trim_obsolete then
+          table.insert(result, line)
+        end
+      end
+
+      if #result == 0 then
+        return nil
+      end
+
+      local has_non_empty_line = vim.tbl_filter(function(line)
+        return vim.trim(line) ~= ''
+      end, result)
+
+      if has_non_empty_line then
+        return result
+      end
+
+      return nil
+    end,
+    on_open = function(capture_window)
+      local maps = config:get_mappings('note', vim.api.nvim_get_current_buf())
+      if not maps then
+        return
+      end
+      local finalize_map = maps.org_note_finalize
+      finalize_map.map_entry
+        :with_handler(function()
+          return capture_window:finish()
+        end)
+        :attach(finalize_map.default_map, finalize_map.user_map, finalize_map.opts)
+
+      local kill_map = maps.org_note_kill
+      kill_map.map_entry
+        :with_handler(function()
+          return capture_window:kill()
+        end)
+        :attach(kill_map.default_map, kill_map.user_map, kill_map.opts)
+    end,
+    on_close = function(capture_window)
+      local is_modified = vim.bo.modified
+
+      if is_modified then
+        local choice = vim.fn.confirm('Do you want to capture this note?', '&Yes\n&No')
+        vim.cmd([[redraw!]])
+        if choice ~= 1 then
+          return utils.echo_info('Canceled.')
+        end
+      end
+
+      capture_window:finish()
+    end,
+  })
+end
+
+---@param from_mapping? boolean
+---@param window_id? number
+function Capture:kill(from_mapping, window_id)
+  local window = self._windows[window_id or vim.b.org_capture_window_id]
+  if window and from_mapping and window:get_file_target() then
+    return self:_kill_file_capture(window)
+  end
+  if window then
+    if from_mapping and self.on_cancel_refile then
+      self.on_cancel_refile(self)
+    end
+    if from_mapping then
+      require('orgmode.capture.clocking').abort(window, window.template)
+    end
+    window:kill()
+    self._windows[window.id] = nil
+  end
+end
+
+---@private
+---@param capture_window OrgCaptureWindow
+---@return OrgProcessCaptureOpts | false
+function Capture:_get_refile_vars(capture_window)
+  local source_file = self.files:get(vim.api.nvim_buf_get_name(capture_window:get_bufnr()))
+  local source_headline = nil
+  if not capture_window.template.whole_file then
+    source_headline = source_file:get_headlines()[1]
+  end
+
+  local opts = {
+    source_file = source_file,
+    source_headline = source_headline,
+    destination_file = nil,
+    destination_headline = nil,
+    template = capture_window.template,
+    capture_window = capture_window,
+  }
+
+  if self.on_pre_refile and not capture_window.pre_refile_done then
+    self.on_pre_refile(self, opts)
+  end
+
+  local file = opts.template:get_target()
+  local new_file = vim.fn.filereadable(file) == 0
+  if new_file then
+    -- A whole_file template captures into the target file itself, so creating
+    -- that file is the capture, not a side effect worth confirming.
+    if not opts.template.whole_file then
+      local choice = vim.fn.confirm(('Refile destination %s does not exist. Create now?'):format(file), '&Yes\n&No')
+      if choice ~= 1 then
+        utils.echo_error('Cannot proceed without a valid refile destination')
+        return false
+      end
+    end
+    Edit.check_destination(file)
+    vim.fn.mkdir(vim.fn.fnamemodify(file, ':h'), 'p')
+    -- An unreadable file or a file created during confirmation must never
+    -- be truncated while preparing a capture.
+    local fd, err = vim.uv.fs_open(file, 'wx', 438)
+    if not fd then
+      error(err, 0)
+    end
+    assert(vim.uv.fs_close(fd))
+  end
+
+  -- A new destination may match an agenda glob discovered before capture.
+  opts.destination_file = self.files:get(file, { persist = new_file })
+  if opts.template.headline then
+    local template_headline = opts.template.headline
+    if type(template_headline) == 'function' then
+      local ok, resolved_headline = pcall(template_headline, opts.destination_file)
+      if not ok then
+        utils.echo_error('Failed to resolve capture template headline')
+        return false
+      end
+      template_headline = resolved_headline
+    end
+    if type(template_headline) ~= 'string' then
+      utils.echo_error('Capture template headline function must return a string')
+      return false
+    end
+
+    opts.destination_headline = opts.destination_file:find_headline_by_title(template_headline)
+    if not opts.destination_headline then
+      utils.echo_error(('Refile headline "%s" does not exist in "%s"'):format(template_headline, file))
+      return false
+    end
+  end
+
+  return opts
+end
+
+---@deprecated
+---@private
+function Capture:_setup_closing_note()
+  return self:build_note_capture('Insert note for closed todo item')
+end
+
+---@private
+---@param base_key string
+---@param templates table<string, OrgCaptureTemplate>
+function Capture:_get_subtemplates(base_key, templates)
+  local subtemplates = {}
+  for key, template in utils.sorted_pairs(templates) do
+    if string.len(key) > 1 and string.sub(key, 1, 1) == base_key then
+      subtemplates[string.sub(key, 2, string.len(key))] = template
+    end
+  end
+  return subtemplates
+end
+
+---@private
+---@param templates table<string, OrgCaptureTemplate>
+---@param prefix? string the keys typed so far, for a sub-menu
+function Capture:_create_menu_items(templates, prefix)
+  prefix = prefix or ''
+  local Contexts = require('orgmode.capture.contexts')
+  local menu_items = {}
+  for key, original in utils.sorted_pairs(templates) do
+    local resolved = #key == 1 and Contexts.resolve(prefix .. key, self.context)
+    local template = original
+    if resolved and resolved ~= prefix .. key then
+      template = self.templates:find_leaf(resolved)
+    end
+    if resolved and template then
+      local item = {
+        key = key,
+      }
+      if type(template) == 'string' then
+        item.label = template .. '...'
+        item.action = function()
+          self:_create_prompt(self:_get_subtemplates(key, templates), prefix .. key)
+        end
+      elseif vim.tbl_count(template.subtemplates) > 0 then
+        item.label = template.description .. '...'
+        item.action = function()
+          self:_create_prompt(template.subtemplates, prefix .. key)
+        end
+      else
+        item.label = template.description
+        item.action = function()
+          return self:open_template(template)
+        end
+      end
+      table.insert(menu_items, item)
+    end
+  end
+  return menu_items
+end
+
+---@private
+---@param templates table<string, OrgCaptureTemplate>
+---@param prefix? string
+function Capture:_create_prompt(templates, prefix)
+  local menu = Menu:new({
+    title = 'Select a capture template',
+    items = self:_create_menu_items(templates, prefix),
+    prompt = 'Template key',
+  })
+  menu:add_separator()
+  menu:add_option({ label = 'Quit', key = 'q' })
+  menu:add_separator({ icon = ' ', length = 1 })
+  return menu:open()
+end
+
+return Capture

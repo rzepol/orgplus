@@ -1,0 +1,34 @@
+#+OPTIONS: toc:nil broken-links:mark
+
+Broken [[nowhere]] and [[nowhere][with desc]] and [[#noid]] here.
+
+#+begin_src sh :exports none
+echo none
+#+end_src
+
+#+RESULTS:
+: none
+
+#+begin_src sh :exports results
+echo res
+#+end_src
+
+#+RESULTS:
+: res
+
+#+begin_src sh :exports both
+echo both
+#+end_src
+
+#+RESULTS:
+: both
+
+#+begin_src sh :exports code
+echo code
+#+end_src
+
+#+RESULTS:
+: code
+
+Inline src_sh{echo hi} {{{results(=hi=)}}} done.
+

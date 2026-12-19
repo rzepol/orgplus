@@ -1,0 +1,41 @@
+#+TITLE: Your first task in orgplus
+* Try the sample
+Run =bin/trial= from the checkout to open a scratch copy of Weekend plans.
+The trial uses Space for =<Leader>=. Use =g?= to see the keys that are
+active in the current buffer.
+
+If you already have orgplus installed, you can follow the capture and
+agenda steps with the default preset. They write to your own Org files.
+See [[file:./installation.org][installation]] or =:help org-setup= for file selection.
+
+** Explore an outline
+1. Move to the heading /Plan a picnic/. Press =Tab= to show its checklist.
+   Press =Tab= again to cycle the heading. =Shift-Tab= cycles the whole file.
+2. With the checklist visible, move to /Pack a blanket/ and press
+   =Ctrl-Space=. The empty box changes to =[X]=.
+3. Run =:write= to save the checklist.
+
+** Capture a task
+1. Run =:Org capture t= from any buffer. The task template supplies
+   the heading and the TODO keyword. Type /Bring sunscreen/.
+2. Press =Esc= to return to Normal mode. Press =Ctrl-C= to save.
+   Confirm creation of =refile.org= if prompted. To cancel a capture
+   instead, use =<Leader>ok= in Normal mode.
+3. To see other templates, use =<Leader>oc=. Try =n= for a note or
+   =e= for an event.
+
+** Find the new task
+1. Run =:Org agenda n=. The top section shows the week. The task list
+   below it includes open tasks even when they have no date.
+2. Move to /Bring sunscreen/ and press =Enter= to visit its source.
+   The agenda brings together tasks from both sample and capture files.
+3. Use =<Leader>ois= to schedule the task for the day you plan to work
+   on it. Use =<Leader>oid= for a deadline. Save with =:write=.
+4. Run =:Org agenda t= for open tasks only. On a task, use =t= to
+   change its state, =r= to refresh and =q= to close the agenda.
+   Changes in the agenda can update the original file.
+
+** Keep exploring
+Use =:help org= for keys and commands, =:Org help= for the documentation
+index and =:Org helpgrep= to search the Org documentation. Open links with
+=<Leader>oo=. See the [[file:../README.md][user guides]] for worked examples.

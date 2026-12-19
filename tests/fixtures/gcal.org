@@ -1,0 +1,12 @@
+* Team sync
+:PROPERTIES:
+:ETag:     "3400000000000000"
+:calendar-id: someone@example.com
+:entry-id:       zyxwvutsrqponmlk9876543210/someone@example.com
+:org-gcal-managed: gcal
+:END:
+:org-gcal:
+<2030-03-04 Mon 09:00-09:30>
+
+Agenda link in the description.
+:END:
