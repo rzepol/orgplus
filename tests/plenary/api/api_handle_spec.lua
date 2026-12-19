@@ -1,6 +1,8 @@
 local helpers = require('tests.plenary.helpers')
 local api = require('orgmode.api')
 local config = require('orgmode.config')
+local utils = require('orgmode.utils')
+local Promise = require('orgmode.utils.promise')
 
 describe('Api handles', function()
   ---@return OrgApiFile
@@ -56,38 +58,43 @@ describe('Api handles', function()
     )
   end)
 
-  it('loads a file by a list of names that cannot be read again with its loaded content', function()
-    local files = helpers.create_agenda_files({
+  local function load_with_read_failure(by_name)
+    local files, agenda = helpers.create_agenda_files({
       { filename = 'first.org', content = { '* TODO First' } },
-      { filename = 'second.org', content = { '* TODO Second' } },
+      { filename = 'second.org', content = { '* TODO Other' } },
     })
-    vim.wait(10)
-    vim.fn.writefile({ '* TODO Changed' }, files['first.org'])
-    vim.uv.fs_chmod(files['first.org'], 0)
+    agenda:ensure_loaded()
+    local first, second = files['first.org'], files['second.org']
+    vim.fn.writefile({ '* TODO Changed' }, first)
+    vim.fn.writefile({ '* TODO Second' }, second)
 
-    local ok, loaded = pcall(api.load, { files['first.org'], files['second.org'] })
-    vim.uv.fs_chmod(files['first.org'], 420)
+    -- Root can read mode-000 files. Reject only the first reload and let the second read the disk.
+    local readfile = utils.readfile
+    local denied = false
+    local loaded
+    helpers.with_var(utils, 'readfile', function(path, opts)
+      if path == first then
+        denied = true
+        return Promise.reject('EACCES: permission denied')
+      end
+      return readfile(path, opts)
+    end, function()
+      loaded = api.load(by_name and { first, second } or nil)
+    end)
+    assert.is.True(denied, 'expected a read attempt for first.org')
+    return loaded
+  end
 
-    assert.is.True(ok, loaded)
+  it('keeps cached content on read failure when loading files by name', function()
+    local loaded = load_with_read_failure(true)
     assert.are.same({ 'First', 'Second' }, {
       loaded[1].headlines[1].title,
       loaded[2].headlines[1].title,
     })
   end)
 
-  it('loads all files with the loaded content of a file that cannot be read again', function()
-    local files = helpers.create_agenda_files({
-      { filename = 'first.org', content = { '* TODO First' } },
-      { filename = 'second.org', content = { '* TODO Second' } },
-    })
-    vim.wait(10)
-    vim.fn.writefile({ '* TODO Changed' }, files['first.org'])
-    vim.uv.fs_chmod(files['first.org'], 0)
-
-    local ok, loaded = pcall(api.load)
-    vim.uv.fs_chmod(files['first.org'], 420)
-
-    assert.is.True(ok, loaded)
+  it('keeps cached content on read failure when loading all files', function()
+    local loaded = load_with_read_failure(false)
     local titles = vim.tbl_map(function(file)
       return file.headlines[1].title
     end, loaded)
