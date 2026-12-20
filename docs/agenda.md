@@ -26,12 +26,15 @@ close. Press `g?` for the active mappings. Dates and tasks come from the
 configured agenda files. Saving a file outside that list leaves it out
 of the agenda.
 
-**Saving changes.** Changing a TODO state from the agenda writes it to
-the source file immediately, unless its buffer already has unsaved edits.
-In that case, the state change stays in the buffer with your other edits.
-Press `s` in the agenda to save all modified Org buffers. With the extended
-preset, `td` marks a `NEXT` task as `DONE`. If that change was saved
-automatically, pressing `s` afterward may report no unsaved changes.
+**Saving changes.** Changing a TODO state in the agenda saves the source
+file immediately unless its buffer already has unsaved edits. In that
+case, the state change stays in the buffer with your other edits.
+
+Press `s` in the agenda to save all modified Org buffers. The count
+includes files this agenda saved automatically since the last `s`. Each
+file counts once. For example, with the extended preset, use `td` to mark
+two `NEXT` tasks in the same file as `DONE`. Pressing `s` reports one
+saved file without writing it again.
 
 ### The start of each line
 

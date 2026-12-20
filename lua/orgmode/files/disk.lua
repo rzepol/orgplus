@@ -381,34 +381,60 @@ function M.disable()
   end
 end
 
---- Write every org buffer that has unsaved changes (Emacs: org-save-all-org-buffers).
---- A buffer that cannot be written is reported and left as it is.
----@return integer saved, string[] errors
-function M.save_all()
-  local saved, errors = 0, {}
+-- Count a file once even when an agenda edit and a manual edit both saved it.
+local function save_buffers(saved)
+  local errors = {}
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
     local name = vim.api.nvim_buf_get_name(bufnr)
     if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].modified and vim.bo[bufnr].buftype == ''
       and (name:match('%.org$') or name:match('%.org_archive$')) then
       local ok, err = pcall(require('orgmode.files.edit').write, bufnr)
-      if ok then
-        saved = saved + 1
-      else
+      saved[vim.fn.resolve(name)] = ok or nil
+      if not ok then
         table.insert(errors, ('%s: %s'):format(vim.fn.fnamemodify(name, ':t'), tostring(err):gsub('^.-:%s*(E%d+)', '%1')))
       end
     end
   end
-  return saved, errors
+  return vim.tbl_count(saved), errors
+end
+
+--- Write every org buffer that has unsaved changes (Emacs: org-save-all-org-buffers).
+--- A buffer that cannot be written is reported and left as it is.
+---@return integer saved, string[] errors
+function M.save_all()
+  return save_buffers({})
+end
+
+-- Keep the BufWritePost stamp in the originating agenda, since the source
+-- buffer may be wiped as soon as the edit finishes.
+function M.record_agenda_save(agenda, path, stamp)
+  if not stamp or stamp == '' or not vim.api.nvim_buf_is_valid(agenda) then
+    return
+  end
+  local writes = vim.b[agenda].orgplus_agenda_writes or {}
+  writes[vim.fn.resolve(path)] = stamp
+  vim.b[agenda].orgplus_agenda_writes = writes
 end
 
 --- `s` in the agenda (mapping org_agenda_save_all).
 function M.agenda_save_all()
-  local saved, errors = M.save_all()
+  local writes = vim.b.orgplus_agenda_writes or {}
+  vim.b.orgplus_agenda_writes = nil
+  local confirmed = {}
+  for path, stamp in pairs(writes) do
+    if M.stamp(vim.uv.fs_stat(path)) == stamp then
+      confirmed[path] = true
+    end
+  end
+  local saved, errors = save_buffers(confirmed)
   if #errors > 0 then
     vim.notify('[orgplus] not saved: ' .. table.concat(errors, '; '), vim.log.levels.ERROR)
   end
-  if saved == 0 and #errors == 0 then
-    return vim.notify('[orgplus] No unsaved Org changes. Agenda edits auto-save clean buffers.')
+  if saved == 0 then
+    if #errors == 0 then
+      vim.notify('[orgplus] No unsaved Org changes.')
+    end
+    return
   end
   vim.notify(('[orgplus] saved %d org file%s'):format(saved, saved == 1 and '' or 's'))
 end

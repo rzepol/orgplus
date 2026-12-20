@@ -208,6 +208,8 @@ Google Calendar and files (org buffer and agenda) ~            *org-keys-gcal*
 
 Changing a TODO state from the agenda saves it immediately unless the source
 buffer already has unsaved edits. In that case, `s` saves both changes.
+The count includes files this agenda saved automatically since the last
+`s`. Each file counts once.
 
 Not under the prefix ~                                        *org-keys-other*
     `<Tab>` `<S-Tab>`      fold this heading / the whole file

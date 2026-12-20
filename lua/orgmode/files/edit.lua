@@ -216,6 +216,7 @@ end
 ---@param opts? {stamp?:string, leave_open_unsaved?:boolean, planned?:string[]}
 function M.run(path, action, opts)
   opts = opts or {}
+  local agenda = vim.bo.filetype == 'orgagenda' and vim.api.nvim_get_current_buf()
   local buf = buffer_for(path)
   local loaded = buf > 0 and vim.api.nvim_buf_is_loaded(buf)
   local dirty = loaded and vim.bo[buf].modified
@@ -279,6 +280,9 @@ function M.run(path, action, opts)
         end
         if vim.bo[buf].modified then
           M.write(buf, stamp)
+          if agenda then
+            Disk.record_agenda_save(agenda, path, vim.b[buf].orgplus_disk_stamp)
+          end
         end
       end)
       if not saved then

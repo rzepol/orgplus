@@ -26,6 +26,14 @@ local function press_save()
   return message
 end
 
+local function complete_task(title)
+  H.ok(vim.fn.search(title, 'w') > 0)
+  vim.cmd('normal td')
+  H.ok(vim.wait(5000, function()
+    return vim.bo.filetype == 'orgagenda' and text(0):find('DONE ' .. title, 1, true) ~= nil
+  end, 10), 'agenda did not show the completed task')
+end
+
 describe('agenda keys: save all org files', function()
   it('writes every modified org buffer and nothing else', function()
     local a, b, c = H.tmp_org('* A\n'), H.tmp_org('* B\n'), H.tmp_org('* C\n')
@@ -93,28 +101,81 @@ describe('agenda keys: save all org files', function()
         vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '* Unsaved' })
       end
       open_agenda(path)
-      H.ok(vim.fn.search('Dentist', 'w') > 0)
-      vim.cmd('normal td')
-      H.ok(vim.wait(5000, function()
-        return vim.bo.filetype == 'orgagenda' and text(0):find('DONE Dentist', 1, true) ~= nil
-      end, 10), 'agenda did not show the completed task')
+      complete_task('Dentist')
       local before = H.read(path)
+      local stamp = require('orgmode.files.disk').current(path)
       local message = press_save()
       local after = H.read(path)
+      local again = press_save()
       vim.cmd('silent! %bwipeout!')
 
+      H.eq('[orgplus] saved 1 org file', message)
+      H.eq('[orgplus] No unsaved Org changes.', again)
       H.ok(after:find('* DONE Dentist', 1, true), after)
       H.ok(after:find('State "DONE"', 1, true), after)
       if state == 'modified' then
         H.eq(original, before)
         H.ok(after:find('* Unsaved', 1, true), after)
-        H.eq('[orgplus] saved 1 org file', message)
       else
         H.eq(after, before)
-        H.eq('[orgplus] No unsaved Org changes. Agenda edits auto-save clean buffers.', message)
+        H.eq(stamp, require('orgmode.files.disk').current(path))
       end
     end)
   end
+
+  it('counts repeated agenda edits once and includes a different modified file', function()
+    local path = H.tmp_org('* NEXT Dentist\n  SCHEDULED: <2027-01-05 Tue>\n* NEXT Lunch\n  SCHEDULED: <2027-01-06 Wed>\n')
+    local other = H.tmp_org('* Notes\n')
+    local buf = open(other)
+    vim.api.nvim_buf_set_lines(buf, -1, -1, false, { 'New note' })
+    open_agenda(path)
+    complete_task('Dentist')
+    complete_task('Lunch')
+    local message = press_save()
+    vim.cmd('silent! %bwipeout!')
+    H.eq('[orgplus] saved 2 org files', message)
+    H.ok(H.read(path):find('* DONE Dentist', 1, true))
+    H.ok(H.read(path):find('* DONE Lunch', 1, true))
+    H.eq('* Notes\nNew note\n', H.read(other))
+  end)
+
+  it('counts a file saved by an agenda action and then manually edited only once', function()
+    local path = H.tmp_org('* NEXT Dentist\n  SCHEDULED: <2027-01-05 Tue>\n')
+    local buf = open(path)
+    open_agenda(path)
+    complete_task('Dentist')
+    vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '* More' })
+    local message = press_save()
+    vim.cmd('silent! %bwipeout!')
+    H.eq('[orgplus] saved 1 org file', message)
+    H.ok(H.read(path):find('* More', 1, true))
+  end)
+
+  it('reports a failed save even if the agenda saved that file earlier', function()
+    local path = H.tmp_org('* NEXT Dentist\n  SCHEDULED: <2027-01-05 Tue>\n')
+    local buf = open(path)
+    open_agenda(path)
+    complete_task('Dentist')
+    vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '* More' })
+    vim.bo[buf].readonly = true
+    local message = press_save()
+    local modified = vim.bo[buf].modified
+    vim.cmd('silent! %bwipeout!')
+    H.ok(message:find('[orgplus] not saved:', 1, true), message)
+    H.ok(modified)
+    H.ok(not H.read(path):find('* More', 1, true))
+  end)
+
+  it('does not confirm an earlier save after the file changed on disk', function()
+    local path = H.tmp_org('* NEXT Dentist\n  SCHEDULED: <2027-01-05 Tue 09:00>\n')
+    open_agenda(path)
+    complete_task('Dentist')
+    H.write(path, '* Changed elsewhere\n')
+    local message = press_save()
+    vim.cmd('silent! %bwipeout!')
+    H.eq('[orgplus] No unsaved Org changes.', message)
+    H.eq('* Changed elsewhere\n', H.read(path))
+  end)
 
   it('`s` in the agenda saves, and leaves the agenda open and unchanged', function()
     local saved_config = vim.deepcopy(orgplus.config)
