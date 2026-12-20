@@ -158,9 +158,11 @@ describe('agenda time zones and daylight saving', function()
 end)
 
 describe('agenda time zones with the skip function', function()
+  -- A full week ago keeps the scheduled row outside this view even on Sundays.
+  local past = H.day(-7)
   local d = table.concat({
-    entry('Past zoned event', 'SCHEDULED: <' .. H.day(-6) .. ' 20:00-21:00>', { { 'TIMEZONE', 'Europe/Lisbon' } }),
-    entry('TODO Past zoned task', 'SCHEDULED: <' .. H.day(-6) .. ' 20:00>', { { 'TIMEZONE', 'Europe/Lisbon' } }),
+    entry('Past zoned event', 'SCHEDULED: <' .. past .. ' 20:00-21:00>', { { 'TIMEZONE', 'Europe/Lisbon' } }),
+    entry('TODO Past zoned task', 'SCHEDULED: <' .. past .. ' 20:00>', { { 'TIMEZONE', 'Europe/Lisbon' } }),
     '',
   }, '\n')
   local path = H.tmp_org(d)
@@ -174,7 +176,7 @@ describe('agenda time zones with the skip function', function()
   end)
 
   it('past zoned tasks are still carried forward as overdue', function()
-    H.eq({ today .. ' | | Sched.6x | TODO Past zoned task' }, find(agenda, 'TODO Past zoned task'))
+    H.eq({ today .. ' | | Sched.7x | TODO Past zoned task' }, find(agenda, 'TODO Past zoned task'))
   end)
 end)
 

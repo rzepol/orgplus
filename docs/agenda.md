@@ -22,9 +22,16 @@ Use `<Leader>oa` to choose a view, or enter a command directly.
 
 In the agenda press `<CR>` to visit an entry, `<Tab>` to keep the agenda
 open alongside it, `t` to change its TODO state, `r` to refresh or `q` to
-close. Agenda edits can write back to the source files. Press `g?` for
-the active mappings. Dates and tasks come from the configured agenda
-files. Saving a file outside that list leaves it out of the agenda.
+close. Press `g?` for the active mappings. Dates and tasks come from the
+configured agenda files. Saving a file outside that list leaves it out
+of the agenda.
+
+**Saving changes.** Changing a TODO state from the agenda writes it to
+the source file immediately, unless its buffer already has unsaved edits.
+In that case, the state change stays in the buffer with your other edits.
+Press `s` in the agenda to save all modified Org buffers. With the extended
+preset, `td` marks a `NEXT` task as `DONE`. If that change was saved
+automatically, pressing `s` afterward may report no unsaved changes.
 
 ### The start of each line
 

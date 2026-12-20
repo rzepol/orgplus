@@ -11,6 +11,21 @@ local function open(path)
   return vim.api.nvim_get_current_buf()
 end
 
+local function open_agenda(path)
+  require('orgmode').files:load(true):wait(20000)
+  require('orgmode.api.agenda').agenda({ span = 'week', from = '2027-01-04', org_agenda_files = { path } })
+  H.ok(vim.wait(5000, function() return vim.bo.filetype == 'orgagenda' end, 20), 'agenda did not open')
+end
+
+local function press_save()
+  local notify, message = vim.notify, nil
+  vim.notify = function(msg) message = msg end
+  local ok, err = pcall(vim.cmd, 'normal s')
+  vim.notify = notify
+  H.ok(ok, tostring(err))
+  return message
+end
+
 describe('agenda keys: save all org files', function()
   it('writes every modified org buffer and nothing else', function()
     local a, b, c = H.tmp_org('* A\n'), H.tmp_org('* B\n'), H.tmp_org('* C\n')
@@ -69,32 +84,56 @@ describe('agenda keys: save all org files', function()
     H.eq('* Fine\n* edit\n', H.read(fine))
   end)
 
+  for _, state in ipairs({ 'unloaded', 'unmodified', 'modified' }) do
+    it('changes NEXT to DONE with `td` then `s` when the source buffer is ' .. state, function()
+      local original = '* NEXT Dentist\n  SCHEDULED: <2027-01-05 Tue 09:00>\n'
+      local path = H.tmp_org(original)
+      local buf = state ~= 'unloaded' and open(path)
+      if state == 'modified' then
+        vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '* Unsaved' })
+      end
+      open_agenda(path)
+      H.ok(vim.fn.search('Dentist', 'w') > 0)
+      vim.cmd('normal td')
+      H.ok(vim.wait(5000, function()
+        return vim.bo.filetype == 'orgagenda' and text(0):find('DONE Dentist', 1, true) ~= nil
+      end, 10), 'agenda did not show the completed task')
+      local before = H.read(path)
+      local message = press_save()
+      local after = H.read(path)
+      vim.cmd('silent! %bwipeout!')
+
+      H.ok(after:find('* DONE Dentist', 1, true), after)
+      H.ok(after:find('State "DONE"', 1, true), after)
+      if state == 'modified' then
+        H.eq(original, before)
+        H.ok(after:find('* Unsaved', 1, true), after)
+        H.eq('[orgplus] saved 1 org file', message)
+      else
+        H.eq(after, before)
+        H.eq('[orgplus] No unsaved Org changes. Agenda edits auto-save clean buffers.', message)
+      end
+    end)
+  end
+
   it('`s` in the agenda saves, and leaves the agenda open and unchanged', function()
     local saved_config = vim.deepcopy(orgplus.config)
     orgplus.setup({ annotate = false, gcal = false, disk = false, holidays = false })
     local path = H.tmp_org('* Dentist\n  SCHEDULED: <2027-01-05 Tue 09:00>\n')
     local buf = open(path)
     vim.api.nvim_buf_set_lines(buf, -1, -1, false, { '* Unsaved' })
-    require('orgmode').files:load(true):wait(20000)
-    require('orgmode.api.agenda').agenda({ span = 'week', from = '2027-01-04', org_agenda_files = { path } })
-    vim.wait(5000, function() return vim.bo.filetype == 'orgagenda' end, 20)
-    H.ok(vim.bo.filetype == 'orgagenda', 'agenda did not open')
+    open_agenda(path)
     local agenda_before = text(0)
     local map = vim.fn.maparg('s', 'n', false, true)
-    local messages = {}
-    local notify = vim.notify
-    vim.notify = function(msg) table.insert(messages, msg) end
-    local ok, err = pcall(vim.cmd, 'normal s')
-    vim.notify = notify
+    local message = press_save()
     local still_agenda, agenda_after = vim.bo.filetype == 'orgagenda', text(0)
     vim.cmd('silent! %bwipeout!')
     orgplus.config = saved_config
-    H.ok(ok, tostring(err))
     H.eq(1, map.buffer)
     H.eq('* Dentist\n  SCHEDULED: <2027-01-05 Tue 09:00>\n* Unsaved\n', H.read(path))
     H.ok(still_agenda)
     H.eq(agenda_before, agenda_after)
-    H.eq('[orgplus] saved 1 org file', messages[#messages])
+    H.eq('[orgplus] saved 1 org file', message)
   end)
 
   it('the key is not mapped in ordinary org buffers', function()

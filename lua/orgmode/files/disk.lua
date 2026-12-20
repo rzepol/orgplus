@@ -408,8 +408,7 @@ function M.agenda_save_all()
     vim.notify('[orgplus] not saved: ' .. table.concat(errors, '; '), vim.log.levels.ERROR)
   end
   if saved == 0 and #errors == 0 then
-    -- Changes made from the agenda are written to their file as they are made.
-    return vim.notify('[orgplus] no unsaved changes in org files')
+    return vim.notify('[orgplus] No unsaved Org changes. Agenda edits auto-save clean buffers.')
   end
   vim.notify(('[orgplus] saved %d org file%s'):format(saved, saved == 1 and '' or 's'))
 end
